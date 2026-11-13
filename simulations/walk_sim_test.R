@@ -11,7 +11,7 @@ library(future)
 library(furrr)
 library(langevinSSM) # remotes::install_github('bmcclintock/langevinSSM)
 library(here)
-library(walk)  # remotes::install_github('bmcclintock/walk@speed-up-slim', subdir="walk")
+library(walk)  # remotes::install_github('dsjohnson/walk@logistic', subdir="walk")
 
 #' -----------------------------------------------------------------------------
 #' Simulation parameters
