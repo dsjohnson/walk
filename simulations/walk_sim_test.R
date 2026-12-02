@@ -259,9 +259,6 @@ for(ind in 1:length(sigmaList)){
                     water_mask <- ifel(water_mask>0,1,NA)
                     
                     spatialCovs[[isim]]$d2coast <- barrier
-                    spatialCovs[[isim]]$coast_barrier = barrier
-                    
-                    barrier <- "coast_barrier"
                     
                   } else {
                     barrier <- NULL
@@ -283,7 +280,7 @@ for(ind in 1:length(sigmaList)){
                     
                     if(includeBarrier){  
                       pts <- cbind(out_data$x, out_data$y)
-                      dist_vals <- terra::extract(spatialCovs[[isim]]$coast_barrier, pts)[, 1]
+                      dist_vals <- terra::extract(barrier, pts)[, 1]
                       land_idx <- which(dist_vals <= 0)
                       
                       if (length(land_idx) == 0) stop("No observed locations on land. Resimulating...")
@@ -324,6 +321,8 @@ for(ind in 1:length(sigmaList)){
                 parMatLang[isim,"sigma"] <- getPar(langFit[[isim]])$sigma
                 if(model=="underdamped") parMatLang[isim,"gamma"] <- getPar(langFit[[isim]])$gamma
                 
+                if(includeBarrier) barrier <- crop(barrier,obsExt+obsBuff)
+                
                 trueUD <- getUD(cropCovs,beta=par$beta,barrier=barrier,lambda=attr(simLang[[isim]],"lambda"),plot=FALSE,maskRast=water_mask,log=TRUE)
                 langUD <- suppressMessages(getUD(cropCovs,beta=getPar(langFit[[isim]])$beta,barrier=barrier,lambda=attr(simLang[[isim]],"lambda"),maskRast=water_mask,log=TRUE,plot=FALSE))
                 
@@ -331,8 +330,6 @@ for(ind in 1:length(sigmaList)){
                 parMatLang[isim,"BA"] <- langMetrics["BA"] 
                 parMatLang[isim,"SchoenerD"] <- langMetrics["SchoenerD"] 
                 parMatLang[isim,"RMSE_log"] <- langMetrics["RMSE_log"] 
-                
-                cropCovs$coast_barrier <- NULL
                 
                 # Aggregation step: coarsen the rasters for the walk model relative to langRes
                 aggFactWalk <- walkRes / langRes
@@ -349,7 +346,7 @@ for(ind in 1:length(sigmaList)){
                   # Allowed cells for walk: water plus land within landBuff of the coast. The barrier is
                   # soft, so true locations reach ~1.5 cells inland; masking all land then gives
                   # observations with zero likelihood in every cell.
-                  maskRast <- crop(ifel(spatialCovs[[isim]]$coast_barrier > -landBuff, 1, NA), obsExt+obsBuff)
+                  maskRast <- crop(ifel(barrier > -landBuff, 1, NA), obsExt+obsBuff)
                   # Coarsen the barrier mask preserving the barrier (use max)
                   if(aggFactWalk > 1) {
                     maskRast <- terra::aggregate(maskRast, fact = aggFactWalk, fun = max, na.rm = TRUE)

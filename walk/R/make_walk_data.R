@@ -40,7 +40,7 @@ make_walk_data <- function(proc_data, cell_data, grad=NULL, rast_mask=NULL,
   out$times <- proc_data$times
   out$q_r <- q_list$q_r
   out$q_m <- q_list$q_m
-  class(out) <- c(class(out), "walk_ddl")
+  class(out) <- c("walk_ddl", "list")
   # Check for irreducubility
   g <- graph_from_data_frame(d = out$q_m[,c("from_cellx","cellx")], directed = TRUE)
   scc <- components(g, mode = "strong")

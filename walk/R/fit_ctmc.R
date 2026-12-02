@@ -37,6 +37,11 @@
 #' `delta`, and the objective is the sum of the per-segment -2 log-likelihoods. A data set
 #' without a `seg` column is a single segment. `seg_info` gives the segment number, individual
 #' `id`, first row and number of observations of each segment.
+#' @return An object of class \code{"ctmc_fit"} (a list) containing fitted parameters,
+#' likelihood, AIC, variance-covariance matrix, parameter summary tables (\code{results}),
+#' segment info, optimizer output, and model/data specifications.
+#' @seealso \code{\link{print.ctmc_fit}}, \code{\link{plot.ctmc_fit}}, \code{\link{get_lim_ud}},
+#' \code{\link{predict_ctmc}}
 #' @author Devin S. Johnson
 #' @import optimx dplyr numDeriv
 #' @importFrom stats ppois qlogis
@@ -213,7 +218,9 @@ fit_ctmc <- function(walk_data,
     sde_a = sde_a,
     X_q_m_cell = X_q_m_cell,
     ud_closed = ud_closed,
-    cell_map = walk_data$q_r[,c("cell","cellx")]
+    cell_map = as.data.frame(
+      walk_data$q_r[, intersect(c("cell", "cellx", "x", "y"), names(walk_data$q_r)), drop = FALSE]
+    )
   )
   
   
@@ -312,8 +319,8 @@ fit_ctmc <- function(walk_data,
     n_seg = length(seg_start),
     seg_info = seg_info,
     vcov = V,
-    log_lik = -0.5*opt$value,
-    aic = opt$value + 2*length(par),
+    log_lik = -0.5*as.numeric(opt$value),
+    aic = as.numeric(opt$value) + 2*length(par),
     hessian = 0.5*H,
     results = beta, #list(beta = beta, real = reals),
     opt = opt,
@@ -322,6 +329,7 @@ fit_ctmc <- function(walk_data,
     pen_fun = pen_fun,
     model_parameters = model_parameters
   )
+  class(out) <- c("ctmc_fit", "list")
   
   if(debug==4) browser()
   

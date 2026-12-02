@@ -46,6 +46,15 @@ ctmc_predict_arma <- function(L, dt, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij,
     .Call(`_walk_ctmc_predict_arma`, L, dt, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij, eq_prec, trunc_tol, link_r, a_r, l_r, u_r, link_m, a_m, form, k, norm, clip, sde_a)
 }
 
+#' Smoothed CTMC location probabilities for all segments (internal)
+#' @return list(i, j, x: 0-based row (time step), column (cell) and value of the smoothed
+#'   probabilities >= trunc_tol; zero_obs: 1-based rows of impossible observations (their
+#'   segments have no output))
+#' @keywords internal
+ctmc_predict_joint_arma <- function(L, dt, seg_start, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij, eq_prec, trunc_tol, link_r, a_r, l_r, u_r, link_m, a_m, form, k, norm, clip, nthreads = 1L, drop = 0.0, sde_a = 0.0) {
+    .Call(`_walk_ctmc_predict_joint_arma`, L, dt, seg_start, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij, eq_prec, trunc_tol, link_r, a_r, l_r, u_r, link_m, a_m, form, k, norm, clip, nthreads, drop, sde_a)
+}
+
 sp_mat_div <- function(X, Y) {
     .Call(`_walk_sp_mat_div`, X, Y)
 }

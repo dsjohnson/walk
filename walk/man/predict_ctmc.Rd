@@ -9,6 +9,9 @@ predict_ctmc(
   walk_data,
   aux_timestamp = NULL,
   trunc_tol = 1e-08,
+  nthreads = NULL,
+  drop = 0,
+  sparse = TRUE,
   debug = 0,
   ...
 )
@@ -24,9 +27,32 @@ For data with several segments (individuals or \code{max_gap} bursts) each segme
 
 \item{trunc_tol}{Level for truncating small location prediction probabilities.}
 
+\item{nthreads}{Number of OpenMP threads; independent segments are smoothed in parallel.
+Defaults to the value used in \code{fit_ctmc}.}
+
+\item{drop}{Probability mass that may be dropped per time step in the forward (filtering)
+pass, as in \code{fit_ctmc}. A step is recomputed exactly whenever the dropped mass could
+noticeably change its observation's predictive probability. The default \code{drop = 0}
+is exact.}
+
+\item{sparse}{Logical. If \code{TRUE} (default) \code{local_state_prob} is returned as a sparse
+\code{dgCMatrix} (only the probabilities \code{>= trunc_tol} are stored). If \code{FALSE} a
+dense matrix is returned, as in earlier versions (needs \code{8 * nrow * ns} bytes).}
+
 \item{debug}{Developer debugging.}
 
 \item{...}{Ignored.}
+}
+\value{
+An object of class \code{"ctmc_pred"} (a list) with elements:
+\describe{
+\item{local_state_prob}{Matrix of posterior state probabilities (rows = \code{times$row},
+columns = admissible cells in \code{cells$cellx} order).}
+\item{times}{Data frame of observation and auxiliary prediction timestamps, segment/ID
+indices, and row mapping.}
+\item{cells}{Data frame mapping column index (\code{cellx}) to raster cell index
+(\code{cell}) and cell center coordinates (\code{x}, \code{y}).}
+}
 }
 \description{
 Predict Movement Path From Fitted CTMC Model
@@ -34,9 +60,18 @@ Predict Movement Path From Fitted CTMC Model
 \details{
 Each independent segment (\code{walk_data$times$seg}) is smoothed separately with the
 shared fitted rate matrix, and the results are stacked in the rows of \code{local_state_prob}.
+
+The forward-backward recursions only visit the cells that carry probability (forward pass) or
+likelihood (backward pass) at each step, and their neighbours, so the cost depends on the part
+of the raster the animal can reach rather than on the size of the raster. Rows of a segment
+with an impossible observation (zero predictive probability) are returned as zeros, with a
+warning.
 }
 \references{
 Hewitt, J., Gelfand, A. E., & Schick, R. S. (2023). Time-discretization approximation enriches continuous-time discrete-space models for animal movement. The Annals of Applied Statistics, 17:740-760.
+}
+\seealso{
+\code{\link{plot.ctmc_pred}} for plotting predicted movement paths.
 }
 \author{
 Devin S. Johnson

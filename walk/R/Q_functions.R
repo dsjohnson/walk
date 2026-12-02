@@ -56,6 +56,10 @@ get_Q <- function(fit, clip=TRUE, sparse=TRUE){
 #' `form = "logistic"` (with symmetric neighbourhoods) the default is the exact closed form
 #' (\code{"closed"}, see \code{\link{lim_ud_logistic}}); \code{"lu"} or \code{"arpack"} can still be requested.
 #' @param ... Extra arguments to pass to \code{\link[rARPACK]{eigs}}
+#' @return An object of class \code{"ctmc_ud"} (a \code{data.frame}) containing cell
+#' identifiers (\code{cell}, \code{cellx}), coordinates (\code{x}, \code{y} when available),
+#' the limiting utilization distribution (\code{ud}), and optional HPD columns.
+#' @seealso \code{\link{plot.ctmc_ud}}, \code{\link{print.ctmc_ud}}
 #' @author Devin S. Johnson
 #' @export
 #' @importFrom Matrix t lu expand Matrix
@@ -129,5 +133,7 @@ lim_ud_finish <- function(ud, fit, hpd){
     ud <- cbind(ud, hpd_df)
     ud <- ud[order(ud$cellx),]
   }
+  rownames(ud) <- NULL
+  class(ud) <- c("ctmc_ud", "data.frame")
   return(ud)
 }

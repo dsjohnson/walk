@@ -10,3 +10,4 @@ walk.so
 ctmc_n2ll_joint.o
 bvn_cell_probs.o
 ctmc_grad_joint.o
+ctmc_predict_joint.o

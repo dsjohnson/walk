@@ -67,6 +67,11 @@ package developers.}
 \item{...}{Additional arguments passed to the optimization function
 \code{\link[optimx]{optimr}} from the \code{\link[optimx]{optimx-package}}.}
 }
+\value{
+An object of class \code{"ctmc_fit"} (a list) containing fitted parameters,
+likelihood, AIC, variance-covariance matrix, parameter summary tables (\code{results}),
+segment info, optimizer output, and model/data specifications.
+}
 \description{
 Fit CTMC movement model to telemetry data
 }
@@ -78,6 +83,10 @@ an individual, or a burst created with \code{max_gap}) is an independent chain s
 \code{delta}, and the objective is the sum of the per-segment -2 log-likelihoods. A data set
 without a \code{seg} column is a single segment. \code{seg_info} gives the segment number, individual
 \code{id}, first row and number of observations of each segment.
+}
+\seealso{
+\code{\link{print.ctmc_fit}}, \code{\link{plot.ctmc_fit}}, \code{\link{get_lim_ud}},
+\code{\link{predict_ctmc}}
 }
 \author{
 Devin S. Johnson
