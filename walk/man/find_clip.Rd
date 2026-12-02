@@ -4,19 +4,18 @@
 \alias{find_clip}
 \title{Find Clip Value}
 \usage{
-find_clip(f, prob = 0.9, upper = 1000)
+find_clip(f, prob = 0.9, upper = Inf)
 }
 \arguments{
-\item{f}{Fraction of time unit in processed telemetry data}
+\item{f}{Fraction of time unit in processed telemetry data (must be \code{> 0}).}
 
-\item{prob}{Cumulative probability of residency time}
+\item{prob}{Cumulative probability of residency time (strictly between 0 and 1).}
 
-\item{upper}{The maximum value for the clip value}
+\item{upper}{Optional maximum value for the clip value (default \code{Inf} for uncapped,
+or a positive upper bound).}
 }
 \description{
-This function allows the user to calculate the clipping value for the CTMC rate matrix Q,
-such that Prob(residency in a cell < (time unit)/f) = prob at the maximum movement rate. This allows
-a definition, or sorts, for non-habitat. That is, if an animal would move so fast through a cell at to almost certainly
-reside in a cell less than (time unit)/f length of time. Then it is essentially not habitat for the
-individual.
+Computes the clipping rate \code{lambda} for the CTMC rate matrix \code{Q} such that
+\code{Prob(residency in a cell < f) = prob}, i.e. \code{lambda = -log(1 - prob) / f},
+capped at \code{upper}.
 }

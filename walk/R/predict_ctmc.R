@@ -5,18 +5,46 @@
 #' For data with several segments (individuals or `max_gap` bursts) each segment gets the
 #' `aux_timestamp` times that fall within its time span.
 #' @param trunc_tol Level for truncating small location prediction probabilities. 
+#' @param nthreads Number of OpenMP threads; independent segments are smoothed in parallel.
+#' Defaults to the value used in \code{fit_ctmc}.
+#' @param drop Probability mass that may be dropped per time step in the forward (filtering)
+#' pass, as in \code{fit_ctmc}. A step is recomputed exactly whenever the dropped mass could
+#' noticeably change its observation's predictive probability. The default \code{drop = 0}
+#' is exact.
+#' @param sparse Logical. If \code{TRUE} (default) \code{local_state_prob} is returned as a sparse
+#' \code{dgCMatrix} (only the probabilities \code{>= trunc_tol} are stored). If \code{FALSE} a
+#' dense matrix is returned, as in earlier versions (needs \code{8 * nrow * ns} bytes).
 #' @param debug Developer debugging. 
 #' @param ... Ignored.
 #' @details Each independent segment (`walk_data$times$seg`) is smoothed separately with the
 #' shared fitted rate matrix, and the results are stacked in the rows of `local_state_prob`.
+#' 
+#' The forward-backward recursions only visit the cells that carry probability (forward pass) or
+#' likelihood (backward pass) at each step, and their neighbours, so the cost depends on the part
+#' of the raster the animal can reach rather than on the size of the raster. Rows of a segment
+#' with an impossible observation (zero predictive probability) are returned as zeros, with a
+#' warning.
+#' @return An object of class \code{"ctmc_pred"} (a list) with elements:
+#' \describe{
+#'   \item{local_state_prob}{Matrix of posterior state probabilities (rows = \code{times$row},
+#'   columns = admissible cells in \code{cells$cellx} order).}
+#'   \item{times}{Data frame of observation and auxiliary prediction timestamps, segment/ID
+#'   indices, and row mapping.}
+#'   \item{cells}{Data frame mapping column index (\code{cellx}) to raster cell index
+#'   (\code{cell}) and cell center coordinates (\code{x}, \code{y}).}
+#' }
+#' @seealso \code{\link{plot.ctmc_pred}} for plotting predicted movement paths.
 #' @references Hewitt, J., Gelfand, A. E., & Schick, R. S. (2023). Time-discretization approximation enriches continuous-time discrete-space models for animal movement. The Annals of Applied Statistics, 17:740-760.
 #' @author Devin S. Johnson
 #' @import optimx dplyr numDeriv
 #' @importFrom stats ppois qlogis
 #' @export
-predict_ctmc <- function(fit, walk_data, aux_timestamp=NULL, trunc_tol=1.0e-8, debug=0, ...){
+predict_ctmc <- function(fit, walk_data, aux_timestamp=NULL, trunc_tol=1.0e-8,
+                         nthreads=NULL, drop=0, sparse=TRUE, debug=0, ...){
   if(debug==1) browser()
   data_list <- fit$data_list
+  ns <- data_list$ns
+  if(is.null(nthreads)) nthreads <- if(is.null(data_list$nthreads)) 1L else data_list$nthreads
   times_all <- walk_data$times
   time_unit <- attr(times_all, "time_unit")
   if(is.null(times_all$seg)) times_all$seg <- 1L
@@ -58,7 +86,8 @@ predict_ctmc <- function(fit, walk_data, aux_timestamp=NULL, trunc_tol=1.0e-8, d
   }
   
   if(debug==2) browser()
-  res_P <- vector("list", length(segs)); res_T <- vector("list", length(segs))
+  # prediction time table of every segment (observations + aux_timestamp)
+  res_T <- vector("list", length(segs))
   for(k in seq_along(segs)){
     tk <- times_all[times_all$seg == segs[k], , drop=FALSE]
     tk$type <- "o"
@@ -74,42 +103,79 @@ predict_ctmc <- function(fit, walk_data, aux_timestamp=NULL, trunc_tol=1.0e-8, d
     tk <- tk[order(tk$timestamp, tk$type),]
     tk <- tk[!duplicated(tk[,c("timestamp","type")]),]
     tk$dt <- get_dt(tk$timestamp)
-    obs_time <- (tk$type=="o")
-    Lpred <- Matrix::Matrix(0, nrow=nrow(tk), ncol = data_list$ns, sparse=TRUE)
-    Lpred[obs_time,] <- data_list$L[tk$row_obs[obs_time], , drop=FALSE]
-    res_P[[k]] <- ctmc_predict_arma(
-      L=as(Matrix::t(Lpred), "dgCMatrix"), # arma code needs the observations as columns
-      dt=tk$dt, 
-      ns=data_list$ns, 
-      from_to=from_to, 
-      Xb_q_r=Xb_q_r, Xb_q_m=Xb_q_m, p=p, 
-      delta = matrix(delta, nrow=1),
-      hij = data_list$hij,
-      eq_prec = data_list$eq_prec, 
-      trunc_tol = trunc_tol,
-      link_r = link_r_code(data_list),
-      a_r = data_list$a_r,
-      l_r = data_list$l_r,
-      u_r = data_list$u_r,
-      link_m = link_m_code(data_list),
-      a_m = data_list$a_m,
-      form = form_code(data_list),
-      k = data_list$k,
-      norm = data_list$norm,
-      clip = data_list$clip,
-      sde_a = sde_a_of(data_list)
-    )
-    tk$row_obs <- NULL
     res_T[[k]] <- tk
   }
-  out <- do.call(rbind, res_P)
+  n_k <- vapply(res_T, nrow, 1L)
+  seg_start <- c(0L, cumsum(n_k)[-length(n_k)])
   times <- do.call(rbind, res_T)
+  rm(res_T)
   rownames(times) <- NULL
-  times$row <- seq_len(nrow(times))
+  Ntot <- nrow(times)
+  
+  # observation likelihoods as an ns x Ntot sparse matrix (empty column = prediction time),
+  # taken directly from the columns of t(L) (no dense row assignment / transpose)
+  Lt <- data_list$Lt
+  if(is.null(Lt)) Lt <- as(Matrix::t(data_list$L), "dgCMatrix")
+  obs_time <- which(times$type == "o")
+  Lsub <- as(Lt[, times$row_obs[obs_time], drop=FALSE], "CsparseMatrix")
+  cnt <- diff(Lsub@p)
+  Lpred <- Matrix::sparseMatrix(i = Lsub@i + 1L, j = rep.int(obs_time, cnt), x = Lsub@x,
+                                dims = c(ns, Ntot))
+  Lpred <- as(Lpred, "dgCMatrix")
+  rm(Lsub)
+  
+  out <- ctmc_predict_joint_arma(
+    L = Lpred,
+    dt = times$dt,
+    seg_start = as.integer(seg_start),
+    ns = ns, 
+    from_to = from_to, 
+    Xb_q_r = Xb_q_r, Xb_q_m = Xb_q_m, p = p, 
+    delta = matrix(delta, nrow=1),
+    hij = data_list$hij,
+    eq_prec = data_list$eq_prec, 
+    trunc_tol = trunc_tol,
+    link_r = link_r_code(data_list),
+    a_r = data_list$a_r,
+    l_r = data_list$l_r,
+    u_r = data_list$u_r,
+    link_m = link_m_code(data_list),
+    a_m = data_list$a_m,
+    form = form_code(data_list),
+    k = data_list$k,
+    norm = data_list$norm,
+    clip = data_list$clip,
+    nthreads = as.integer(nthreads),
+    drop = drop,
+    sde_a = sde_a_of(data_list)
+  )
+  rm(Lpred)
+  if(length(out$zero_obs)){
+    bad <- unique(times$seg[out$zero_obs])
+    warning("Observation(s) with zero predictive probability at row(s) ",
+            paste(head(out$zero_obs, 10), collapse=", "),
+            "; local_state_prob is 0 for segment(s) ", paste(bad, collapse=", "), ".")
+  }
+  lsp <- Matrix::sparseMatrix(i = out$i + 1L, j = out$j + 1L, x = out$x,
+                              dims = c(Ntot, ns), repr = "C")
+  rm(out)
+  if(!sparse) lsp <- as.matrix(lsp)
+  
+  times$row_obs <- NULL
+  times$row <- seq_len(Ntot)
   attr(times, "time_unit") <- time_unit
+  
+  cell_cols <- intersect(c("cell", "cellx", "x", "y"), names(walk_data$q_r))
+  cells <- as.data.frame(walk_data$q_r[, cell_cols, drop = FALSE])
+  if("cellx" %in% names(cells)){
+    cells <- cells[order(cells$cellx), , drop = FALSE]
+    rownames(cells) <- NULL
+  }
   
   if(debug==3) browser()
   
-  return(list(local_state_prob=out, times=times))
+  out <- list(local_state_prob = lsp, times = times, cells = cells)
+  class(out) <- c("ctmc_pred", "list")
+  return(out)
   
 }

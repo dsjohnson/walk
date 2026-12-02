@@ -13,7 +13,11 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports: 
     Matrix, terra, dplyr, numDeriv, optimx, sf, spdep, 
-    ctmm, methods, tidyr, rARPACK, igraph
+    ctmm, methods, tidyr, rARPACK, igraph, ggplot2,
+    stats, graphics, utils
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
 LinkingTo: 
     Rcpp, RcppArmadillo
 NeedsCompilation: yes

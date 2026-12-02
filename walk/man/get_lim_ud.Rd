@@ -20,8 +20,16 @@ get_lim_ud(fit = NULL, hpd = NULL, clip = TRUE, method = NULL, ...)
 
 \item{...}{Extra arguments to pass to \code{\link[rARPACK]{eigs}}}
 }
+\value{
+An object of class \code{"ctmc_ud"} (a \code{data.frame}) containing cell
+identifiers (\code{cell}, \code{cellx}), coordinates (\code{x}, \code{y} when available),
+the limiting utilization distribution (\code{ud}), and optional HPD columns.
+}
 \description{
 Get the limiting utilization distribution of the CTMC movement process
+}
+\seealso{
+\code{\link{plot.ctmc_ud}}, \code{\link{print.ctmc_ud}}
 }
 \author{
 Devin S. Johnson
