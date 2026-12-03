@@ -4,3 +4,9 @@ walkbench_lik_times.csv
 walkbench_lik_values.csv
 walkbench_proc_times.csv
 walkbench_results.rds
+walkbench_L_telem_compare.csv
+walkbench_predict_compare.csv
+walkbench_predict_times.csv
+walkbench_proc_telem_times.csv
+walkbench_ud_compare.csv
+walkbench_ud_times.csv

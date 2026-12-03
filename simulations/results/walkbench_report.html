@@ -352,20 +352,20 @@ display: none;
 </div>
 
 
-<div id="walk-devel-vs-modified-speed-up-slim-benchmark-report" class="section level1">
-<h1>walk devel vs modified (speed-up-slim): benchmark report</h1>
-<p>Generated 2026-11-10 11:32 by
-<code>bench_walk_devel_vs_modified.R</code>. Run time 103.6 min.</p>
+<div id="walk-master-vs-devel-benchmark-report" class="section level1">
+<h1>walk master vs devel: benchmark report</h1>
+<p>Generated 2026-12-02 17:35 by
+<code>bench_walk_master_vs_devel.R</code>. Run time 16.0 min.</p>
 <div id="setup" class="section level2">
 <h2>Setup</h2>
 <ul>
-<li><strong>devel:</strong> <a href="https://github.com/dsjohnson/walk.git" class="uri">https://github.com/dsjohnson/walk.git</a> @
-<code>devel</code> (b39f00b).</li>
-<li><strong>modified:</strong> <a href="https://github.com/bmcclintock/walk.git" class="uri">https://github.com/bmcclintock/walk.git</a> @ speed-up-slim
-(b48d30d).</li>
-<li><strong>Versions loaded:</strong> walk 0.0.1.9005 (devel) and
-0.0.1.9005 (modified; OpenMP TRUE). Each ran in its own R process.</li>
-<li><strong>Simulated data:</strong> langevinSSM 0.0.2,
+<li><strong>master:</strong> <a href="https://github.com/dsjohnson/walk.git" class="uri">https://github.com/dsjohnson/walk.git</a> @
+<code>master</code> (360af40).</li>
+<li><strong>devel:</strong> <a href="https://github.com/dsjohnson/walk.git" class="uri">https://github.com/dsjohnson/walk.git</a> @ devel
+(9c08f74).</li>
+<li><strong>Versions loaded:</strong> walk 0.0.1.9005 (master) and
+0.0.2.9002 (devel; OpenMP TRUE). Each ran in its own R process.</li>
+<li><strong>Simulated data:</strong> langevinSSM 0.0.4,
 <code>simLangevin</code> (underdamped, beta = (-4, 6, 5, -0.1), sigma =
 5, gamma = 0.5) on <code>exampleCovs</code>.
 <ul>
@@ -385,43 +385,86 @@ Machine: Darwin, 12 cores, R 4.5.2.</li>
 <div id="checks" class="section level2">
 <h2>Checks</h2>
 <ul>
-<li><strong>L, devel vs modified <code>buffer</code> (abs tol 1e-10):
-PASS.</strong>
+<li><strong>L (<code>proc_Langevin</code>), master vs devel
+<code>buffer</code> (abs tol 1e-10): PASS.</strong>
 <ul>
-<li>grid4: 15097 vs 15097 non-zeros, 0/0 cells only in one version, max
-abs diff 4.44e-16.</li>
-<li>grid2: 42657 vs 42657 non-zeros, 0/0 cells only in one version, max
-abs diff 9.16e-16.</li>
-<li>grid1: 138651 vs 138651 non-zeros, 0/0 cells only in one version,
-max abs diff 3.15e-15.</li>
+<li>grid4: 15094 vs 15094 non-zeros, 0/0 cells only in one version, max
+abs diff 3.33e-16.</li>
+<li>grid2: 42695 vs 42695 non-zeros, 0/0 cells only in one version, max
+abs diff 9.22e-16.</li>
+<li>grid1: 138579 vs 138579 non-zeros, 0/0 cells only in one version,
+max abs diff 3.16e-15.</li>
 </ul></li>
-<li><strong>−2ll, devel vs modified (<code>buffer</code> L, and the
-modified likelihood on devel’s own L), rel tol 1e-08: PASS.</strong>
+<li><strong>L (<code>proc_telem</code>), master vs devel
+<code>buffer</code> (abs tol 1e-10): PASS.</strong>
 <ul>
-<li>Max relative difference 8.64e-10 over 36 comparisons.</li>
+<li>grid4: 15095 vs 15095 non-zeros, 0/0 cells only in one version, max
+abs diff 3.89e-16.</li>
+<li>grid2: 42700 vs 42700 non-zeros, 0/0 cells only in one version, max
+abs diff 9.97e-16.</li>
+<li>grid1: 138587 vs 138587 non-zeros, 0/0 cells only in one version,
+max abs diff 3.04e-15.</li>
 </ul></li>
-<li><strong>Joint call vs sum of per-animal values (modified):</strong>
-max abs diff 0.</li>
+<li><strong>−2ll, master vs devel (<code>buffer</code> L, and the devel
+likelihood on master’s own L), rel tol 1e-08: PASS.</strong>
+<ul>
+<li>Max relative difference 9.44e-10 over 36 comparisons.</li>
+</ul></li>
+<li><strong>Joint call vs sum of per-animal values (devel):</strong> max
+abs diff 0.</li>
+<li><strong><code>predict_ctmc</code> (p2), master vs devel (abs tol
+1e-06) and joint vs per-animal (abs tol 1e-10): PASS.</strong>
+<ul>
+<li>grid4, master vs devel (per animal): max abs diff 1.31e-08 (max
+row-sum err 3.33e-16).</li>
+<li>grid4, devel joint (1 thr) vs per animal: max abs diff 0 (max
+row-sum err 3.33e-16).</li>
+<li>grid4, devel joint (2 thr) vs per animal: max abs diff 0 (max
+row-sum err 3.33e-16).</li>
+<li>grid2, master vs devel (per animal): max abs diff 3.03e-08 (max
+row-sum err 4.44e-16).</li>
+<li>grid2, devel joint (1 thr) vs per animal: max abs diff 0 (max
+row-sum err 4.44e-16).</li>
+<li>grid2, devel joint (2 thr) vs per animal: max abs diff 0 (max
+row-sum err 4.44e-16).</li>
+<li>grid1, master vs devel (per animal): max abs diff 4.73e-07 (max
+row-sum err 6.66e-16).</li>
+<li>grid1, devel joint (1 thr) vs per animal: max abs diff 0 (max
+row-sum err 6.66e-16).</li>
+<li>grid1, devel joint (2 thr) vs per animal: max abs diff 0 (max
+row-sum err 6.66e-16).</li>
+</ul></li>
+<li><strong><code>get_lim_ud</code> (p2), abs tol 1e-10: PASS.</strong>
+<ul>
+<li>grid4, master vs devel (mult, lu): max abs diff 0.</li>
+<li>grid4, devel logistic (closed vs lu): max abs diff 3.98e-18.</li>
+<li>grid2, master vs devel (mult, lu): max abs diff 0.</li>
+<li>grid2, devel logistic (closed vs lu): max abs diff 3.62e-18.</li>
+<li>grid1, master vs devel (mult, lu): max abs diff 0.</li>
+<li>grid1, devel logistic (closed vs lu): max abs diff 6.41e-18.</li>
+</ul></li>
 <li><strong>Full fit of animal 1</strong> (10,000 cells, nlminb, same
 start):
 <ul>
-<li>−2ll: devel 897.3738143, modified 897.3738143 (difference
-2.96e-12).</li>
-<li>Max abs parameter difference 9.15e-07; convergence codes 0/0.</li>
+<li>−2ll: master 817.4255665, devel 817.4255665 (difference
+1.82e-12).</li>
+<li>Max abs parameter difference 3.59e-07; convergence codes 0/0.</li>
 </ul></li>
 <li><strong><code>disc</code> vs <code>buffer</code> (not expected to be
 identical):</strong>
 <ul>
-<li>Extra cells in <code>disc</code> that the polygonised buffer misses:
-10,000 cells: 15; 40,000 cells: 68; 160,000 cells: 277.</li>
-<li>Its −2ll differs from devel by 1.7e-07 to 1.1e-06 (relative).</li>
+<li>Extra cells in <code>disc</code> that the polygonised buffer misses
+(<code>proc_Langevin</code>): 10,000 cells: 18; 40,000 cells: 62;
+160,000 cells: 280.</li>
+<li>Its −2ll differs from master by 2.1e-07 to 8e-07 (relative).</li>
 </ul></li>
 </ul>
 </div>
 <div id="speed" class="section level2">
 <h2>Speed</h2>
-<p>Speed-up = devel time / modified time. All times are for all animals
-together.</p>
+<p>Speed-up = master time / devel time (or LU time / closed-form time
+for <code>form = &quot;logistic&quot;</code> in <code>get_lim_ud</code>). All
+track times are for all animals together.</p>
 <div id="proc_langevin" class="section level3">
 <h3><code>proc_Langevin</code></h3>
 <table style="width:100%;">
@@ -436,7 +479,7 @@ together.</p>
 <thead>
 <tr class="header">
 <th>cells</th>
-<th>devel</th>
+<th>master</th>
 <th>buffer, per animal, 1 thr</th>
 <th>buffer, one call, 2 thr</th>
 <th>disc, per animal, 1 thr</th>
@@ -446,27 +489,76 @@ together.</p>
 <tbody>
 <tr class="odd">
 <td>10,000</td>
-<td>2.40 s</td>
-<td>0.130 s (18×)</td>
-<td>0.110 s (22×)</td>
-<td>0.019 s (126×)</td>
-<td>0.008 s (300×)</td>
+<td>2.34 s</td>
+<td>0.121 s (19×)</td>
+<td>0.108 s (22×)</td>
+<td>0.018 s (131×)</td>
+<td>0.007 s (329×)</td>
 </tr>
 <tr class="even">
 <td>40,000</td>
-<td>7.57 s</td>
-<td>0.225 s (34×)</td>
-<td>0.187 s (40×)</td>
-<td>0.028 s (270×)</td>
-<td>0.013 s (582×)</td>
+<td>7.22 s</td>
+<td>0.224 s (32×)</td>
+<td>0.209 s (35×)</td>
+<td>0.028 s (259×)</td>
+<td>0.013 s (558×)</td>
 </tr>
 <tr class="odd">
 <td>160,000</td>
-<td>26.34 s</td>
-<td>0.614 s (43×)</td>
-<td>0.551 s (48×)</td>
-<td>0.067 s (393×)</td>
-<td>0.032 s (823×)</td>
+<td>25.34 s</td>
+<td>0.581 s (44×)</td>
+<td>0.533 s (48×)</td>
+<td>0.061 s (414×)</td>
+<td>0.030 s (835×)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="proc_telem" class="section level3">
+<h3><code>proc_telem</code></h3>
+<table style="width:100%;">
+<colgroup>
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>cells</th>
+<th>master</th>
+<th>buffer, per animal, 1 thr</th>
+<th>buffer, list call, 2 thr</th>
+<th>disc, per animal, 1 thr</th>
+<th>disc, list call, 2 thr</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>10,000</td>
+<td>2.49 s</td>
+<td>0.175 s (14×)</td>
+<td>0.153 s (16×)</td>
+<td>0.024 s (102×)</td>
+<td>0.011 s (234×)</td>
+</tr>
+<tr class="even">
+<td>40,000</td>
+<td>7.24 s</td>
+<td>0.273 s (27×)</td>
+<td>0.245 s (30×)</td>
+<td>0.037 s (198×)</td>
+<td>0.016 s (462×)</td>
+</tr>
+<tr class="odd">
+<td>160,000</td>
+<td>25.34 s</td>
+<td>0.654 s (39×)</td>
+<td>0.578 s (44×)</td>
+<td>0.068 s (374×)</td>
+<td>0.034 s (752×)</td>
 </tr>
 </tbody>
 </table>
@@ -486,8 +578,8 @@ vectors)</h3>
 <thead>
 <tr class="header">
 <th>cells</th>
-<th>devel</th>
-<th>per animal, devel’s L</th>
+<th>master</th>
+<th>per animal, master’s L</th>
 <th>per animal, buffer</th>
 <th>joint, 1 thr</th>
 <th>joint, 2 thr</th>
@@ -496,46 +588,145 @@ vectors)</h3>
 <tbody>
 <tr class="odd">
 <td>10,000</td>
-<td>0.71–0.99 s</td>
-<td>0.031–0.046 s (22–23×)</td>
-<td>0.031–0.046 s (22–23×)</td>
-<td>0.011–0.025 s (40–65×)</td>
-<td>0.009–0.017 s (58–79×)</td>
+<td>0.61–0.93 s</td>
+<td>0.032–0.043 s (19–22×)</td>
+<td>0.031–0.047 s (20–21×)</td>
+<td>0.010–0.025 s (38–62×)</td>
+<td>0.008–0.016 s (58–76×)</td>
 </tr>
 <tr class="even">
 <td>40,000</td>
-<td>2.33–4.22 s</td>
-<td>0.127–0.218 s (18–19×)</td>
-<td>0.131–0.212 s (18–20×)</td>
-<td>0.040–0.131 s (32–58×)</td>
-<td>0.037–0.086 s (49–67×)</td>
+<td>2.39–3.84 s</td>
+<td>0.125–0.214 s (18–20×)</td>
+<td>0.123–0.213 s (18–20×)</td>
+<td>0.040–0.131 s (29–60×)</td>
+<td>0.037–0.087 s (44–66×)</td>
 </tr>
 <tr class="odd">
 <td>160,000</td>
-<td>9.74–22.05 s</td>
-<td>0.561–2.634 s (8–20×)</td>
-<td>0.545–2.651 s (8–19×)</td>
-<td>0.167–2.290 s (10–58×)</td>
-<td>0.147–1.375 s (16–66×)</td>
+<td>8.44–17.93 s</td>
+<td>0.532–2.656 s (7–18×)</td>
+<td>0.531–2.662 s (7–18×)</td>
+<td>0.163–2.297 s (8–52×)</td>
+<td>0.145–1.322 s (14–58×)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Full fit, animal 1:</strong> devel 15.1 s → modified 0.16 s
-(94×).</p>
+</div>
+<div id="predict_ctmc-p2-all-animals" class="section level3">
+<h3><code>predict_ctmc</code> (p2, all animals)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>cells</th>
+<th>master</th>
+<th>per animal, 1 thr</th>
+<th>joint, 1 thr</th>
+<th>joint, 2 thr</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>10,000</td>
+<td>1.69 s</td>
+<td>0.042 s (40×)</td>
+<td>0.018 s (94×)</td>
+<td>0.017 s (99×)</td>
+</tr>
+<tr class="even">
+<td>40,000</td>
+<td>5.98 s</td>
+<td>0.157 s (38×)</td>
+<td>0.062 s (96×)</td>
+<td>0.054 s (112×)</td>
+</tr>
+<tr class="odd">
+<td>160,000</td>
+<td>27.36 s</td>
+<td>0.693 s (39×)</td>
+<td>0.297 s (92×)</td>
+<td>0.230 s (119×)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="get_lim_ud-p2" class="section level3">
+<h3><code>get_lim_ud</code> (p2)</h3>
+<table>
+<colgroup>
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>cells</th>
+<th>master (mult, lu)</th>
+<th>devel (mult, lu)</th>
+<th>devel (logistic, lu)</th>
+<th>devel (logistic, closed)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>10,000</td>
+<td>0.0551 s</td>
+<td>0.0499 s (1.1×)</td>
+<td>0.0526 s</td>
+<td>0.0005 s (101.1×)</td>
+</tr>
+<tr class="even">
+<td>40,000</td>
+<td>0.3642 s</td>
+<td>0.3728 s (1.0×)</td>
+<td>0.3762 s</td>
+<td>0.0013 s (288.3×)</td>
+</tr>
+<tr class="odd">
+<td>160,000</td>
+<td>2.6676 s</td>
+<td>2.6746 s (1.0×)</td>
+<td>2.6979 s</td>
+<td>0.0049 s (554.2×)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Full fit, animal 1:</strong> master 17.9 s → devel 0.18 s
+(98×).</p>
 </div>
 </div>
 <div id="notes" class="section level2">
 <h2>Notes</h2>
 <ul>
-<li><strong>Devel has no joint likelihood,</strong> so the devel figure
-is <code>ctmc_n2ll</code> per animal, summed.</li>
-<li><strong>“per animal, devel’s L”</strong> runs the modified
-likelihood on exactly the inputs devel used. It isolates the likelihood
-code from the <code>proc_Langevin</code> step.</li>
+<li><strong>master has no joint likelihood or prediction,</strong> so
+master figures are per-animal (<code>ctmc_n2ll</code> summed;
+<code>ctmc_predict_arma</code> looped per animal).</li>
+<li><strong><code>predict_ctmc</code> on master:</strong> master’s
+<code>predict_ctmc()</code> R wrapper omits <code>hij</code>,
+<code>l_r</code>, and <code>u_r</code> when calling
+<code>ctmc_predict_arma()</code>. The master baseline calls master’s
+<code>ctmc_predict_arma()</code> directly with those three arguments
+supplied from <code>data_list</code> (dense forward-backward), while
+devel runs <code>predict_ctmc()</code> (sparse active-set
+<code>ctmc_predict_joint_arma</code>).</li>
+<li><strong><code>proc_telem</code>:</strong> evaluated on the same
+simulated tracks assigned a local LAEA projected CRS (meters), converted
+to EPSG:4326 <code>telemetry</code> objects with Argos error covariances
+(<code>COV.x.x</code>, <code>COV.y.y</code>, <code>COV.x.y</code>).</li>
+<li><strong><code>get_lim_ud</code>:</strong> compares
+<code>form = &quot;mult&quot;</code> (<code>method = &quot;lu&quot;</code>) across master
+and devel, and on devel compares the new exact closed-form
+<code>method = &quot;closed&quot;</code> against <code>method = &quot;lu&quot;</code> for
+<code>form = &quot;logistic&quot;</code>.</li>
+<li><strong>“per animal, master’s L”</strong> runs the devel likelihood
+on exactly the inputs master used. It isolates the likelihood code from
+the <code>proc_Langevin</code> step.</li>
 <li><strong><code>disc</code></strong> uses every cell that touches the
 exact error circle, while <code>buffer</code> uses
 <code>terra::buffer</code> + <code>terra::cells(touches = TRUE)</code>.
-Only <code>buffer</code> is expected to match devel.</li>
+Only <code>buffer</code> is expected to match master.</li>
 <li><strong>Files:</strong> <code>walkbench_summary.txt</code> (all
 tables), <code>walkbench_*.csv</code>,
 <code>walkbench_results.rds</code>.</li>
