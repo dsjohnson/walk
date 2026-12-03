@@ -299,22 +299,61 @@ for(ind in 1:length(sigmaList)){
                 obsXY <- cbind(c(simLang[[isim]]$x,simLang[[isim]]$mu.x),c(simLang[[isim]]$y,simLang[[isim]]$mu.y))
                 obsXY <- obsXY[stats::complete.cases(obsXY), , drop=FALSE]
                 obsExt <- terra::ext(min(obsXY[,1]), max(obsXY[,1]), min(obsXY[,2]), max(obsXY[,2]))
-                subDatWalk[[isim]]$dt <- c(0, diff(subDatWalk[[isim]]$date))
+                subDatWalk[[isim]]$dt <- stats::ave(subDatWalk[[isim]]$date, subDatWalk[[isim]]$id,
+                                                    FUN = function(z) c(0, diff(z)))
                 cropCovs <- lapply(spatialCovs[[isim]],function(x) crop(x,obsExt+obsBuff))
                 
                 if(includeBarrier) {
                   water_mask <- crop(water_mask,obsExt+obsBuff)
                 }
                 
-                langFit[[isim]] <- tryCatch(suppressMessages(fitLangevin(subDatWalk[[isim]],model=model,spatialCovs=spatialCovs[[isim]],barrier=barrier)),error=function(e) e)
-                if(inherits(langFit[[isim]],"error")) next
-                if(langFit[[isim]]$convergence!=0){
-                  tmp <- tryCatch(suppressMessages(fitLangevin(subDatWalk[[isim]],model=model,par=par,map=list(psi=factor(NA)),spatialCovs=spatialCovs[[isim]],barrier=barrier)),error=function(e) e)
-                  if(inherits(tmp,"error")) next
-                  if(tmp$convergence!=0){
-                    message("    Retrying Simulation ",isim,": LangFit did not converge (convergence code: ",langFit[[isim]]$convergence,")")
-                    next
-                  } else langFit[[isim]] <- tmp
+                langFit[[isim]] <- tryCatch(
+                  suppressMessages(fitLangevin(subDatWalk[[isim]], model = model,
+                                               spatialCovs = spatialCovs[[isim]], barrier = barrier,
+                                               calcSE = FALSE, ncores = nthreads)),
+                  error = function(e) e
+                )
+                if(inherits(langFit[[isim]], "error") || langFit[[isim]]$convergence != 0){
+                  ff <- if(!inherits(langFit[[isim]], "error")){
+                    tryCatch(
+                      suppressMessages(fixFolds(langFit[[isim]], subDatWalk[[isim]], spatialCovs[[isim]], verbose = FALSE)),
+                      error = function(e) e
+                    )
+                  } else langFit[[isim]]
+                  if(!inherits(ff, "error") && ff$fit$convergence == 0){
+                    n_drop <- if(is.null(ff$dropped)) 0L else nrow(ff$dropped)
+                    message("    Simulation ", isim, ": fixFolds recovered convergence (dropped ", n_drop, " fix(es))")
+                    langFit[[isim]] <- ff$fit
+                  } else {
+                    tmp <- tryCatch(
+                      suppressMessages(fitLangevin(subDatWalk[[isim]], model = model, par = par,
+                                                   map = list(psi = factor(NA)), spatialCovs = spatialCovs[[isim]],
+                                                   barrier = barrier, calcSE = FALSE, ncores = nthreads)),
+                      error = function(e) e
+                    )
+                    if(inherits(tmp, "error")){
+                      message("    Retrying Simulation ", isim, ": LangFit error: ", tmp$message)
+                      next
+                    }
+                    if(tmp$convergence != 0){
+                      ff2 <- tryCatch(
+                        suppressMessages(fixFolds(tmp, subDatWalk[[isim]], spatialCovs[[isim]], verbose = FALSE)),
+                        error = function(e) e
+                      )
+                      if(!inherits(ff2, "error") && ff2$fit$convergence == 0){
+                        n_drop <- if(is.null(ff2$dropped)) 0L else nrow(ff2$dropped)
+                        message("    Simulation ", isim, ": fixFolds (true-par retry) recovered convergence (dropped ", n_drop, " fix(es))")
+                        langFit[[isim]] <- ff2$fit
+                      } else {
+                        fail_fit <- if(!inherits(ff2, "error")) ff2$fit else tmp
+                        message("    Retrying Simulation ", isim, ": LangFit did not converge (code ",
+                                fail_fit$convergence, ": ", fail_fit$message, ")")
+                        next
+                      }
+                    } else {
+                      langFit[[isim]] <- tmp
+                    }
+                  }
                 }
                 langPar <- getPar(langFit[[isim]])
                 parMatLang[isim,1:(ncov+1+includeBarrier)] <- getPar(langFit[[isim]])$beta

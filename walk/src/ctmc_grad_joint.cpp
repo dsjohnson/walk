@@ -88,16 +88,18 @@ inline void zero_cell(std::vector<double>& x, arma::uword j, int S) {
   double* p = &x[j * S]; for (int c = 0; c < S; ++c) p[c] = 0.0;
 }
 
-template <int NP, int NPQ>
-double propagate_t(WorkG& ws, const PMat& P, int np_rt, double alpha_0, double t,
-                 double tol, double drop, CtlG& ctl, double log_tol_ext) {
+template <int NP, int NPQ, bool PRESCALED>
+double propagate_t(WorkG& ws, const PMat& Q, const double* qdiag, int np_rt,
+                 double alpha_step, double alpha_0, double t, double tol, double drop, CtlG& ctl,
+                 double log_tol_ext, double& alpha_req) {
   const int np = (NP >= 0) ? NP : np_rt;
-  const int npq = (NPQ >= 0) ? NPQ : P.npq;
+  const int npq = (NPQ >= 0) ? NPQ : Q.npq;
   const int S = np + 1;
+  alpha_req = 0.0;
   double dropped = 0.0;
   ws.ract.clear();
   ++ws.stamp_r;
-  if (t <= 0.0 || alpha_0 <= 0.0) {
+  if (t <= 0.0 || alpha_step <= 0.0) {
     for (arma::uword i : ws.act) {
       for (int c = 0; c < S; ++c) { ws.res[i * S + c] = ws.vc[i * S + c]; ws.vc[i * S + c] = 0.0; }
       ws.mark_r[i] = ws.stamp_r; ws.ract.push_back(i);
@@ -105,7 +107,12 @@ double propagate_t(WorkG& ws, const PMat& P, int np_rt, double alpha_0, double t
     ws.act.clear();
     return 0.0;
   }
-  double alpha = alpha_0 * t;
+  const arma::uword* Qrp = Q.rp.data();
+  const arma::uword* Qci = Q.ci.data();
+  const double* Qv = Q.v.data();
+  const double* Qdv = Q.dv.data();
+  const double inv_a = 1.0 / alpha_step;
+  double alpha = alpha_step * t;
   int m_lower, m;
   if (log_tol_ext < 0.0) { m_lower = 0; m = poisson_m_upper(alpha, log_tol_ext); }   // see kTruncRelTol
   else poisson_window(alpha, tol, m_lower, m);
@@ -128,35 +135,95 @@ double propagate_t(WorkG& ws, const PMat& P, int np_rt, double alpha_0, double t
     if (n < m) {
       ++ws.stamp_n;
       ws.nact.clear();
-      for (arma::uword i : ws.act) {
-        const double* x = &ws.vc[i * S];
-        const double x0 = x[0];
-        for (arma::uword e = P.rp[i]; e < P.rp[i + 1]; ++e) {
-          arma::uword j = P.ci[e];
-          double* y = &ws.vn[j * S];
-          if (ws.mark_n[j] != ws.stamp_n) {
-            ws.mark_n[j] = ws.stamp_n; ws.nact.push_back(j);
-            for (int c = 0; c < S; ++c) y[c] = 0.0;
+      const double* vc = ws.vc.data();
+      double* vn = ws.vn.data();
+      unsigned int* mn = ws.mark_n.data();
+      const unsigned int stn = ws.stamp_n;
+      if constexpr (PRESCALED) {
+        for (arma::uword i : ws.act) {
+          const double* x = &vc[i * S];
+          const double x0 = x[0];
+          for (arma::uword e = Qrp[i]; e < Qrp[i + 1]; ++e) {
+            const arma::uword j = Qci[e];
+            double* y = &vn[j * S];
+            if (mn[j] != stn) {
+              mn[j] = stn; ws.nact.push_back(j);
+              for (int c = 0; c < S; ++c) y[c] = 0.0;
+            }
+            const double pv = Qv[e];
+            const double* dp = npq ? &Qdv[e * npq] : nullptr;
+            y[0] += x0 * pv;
+            for (int k = 0; k < npq; ++k) y[1 + k] += x[1 + k] * pv + x0 * dp[k];
+            for (int k = npq; k < np; ++k) y[1 + k] += x[1 + k] * pv;
           }
-          const double pv = P.v[e];
-          const double* dp = npq ? &P.dv[e * npq] : nullptr;
-          y[0] += x0 * pv;
-          for (int k = 0; k < npq; ++k) y[1 + k] += x[1 + k] * pv + x0 * dp[k];
-          for (int k = npq; k < np; ++k) y[1 + k] += x[1 + k] * pv;
+        }
+      } else {
+        for (arma::uword i : ws.act) {
+          const double* x = &vc[i * S];
+          const double x0 = x[0];
+          const double x0_a = x0 * inv_a;
+          const arma::uword e0 = Qrp[i], e1 = Qrp[i + 1];
+          // Diagonal (e = e0, ci[e0] == i): P_ii = 1 + Q_ii / alpha_step, dP_ii = dQ_ii / alpha_step
+          {
+            double* y = &vn[i * S];
+            if (mn[i] != stn) {
+              mn[i] = stn; ws.nact.push_back(i);
+              for (int c = 0; c < S; ++c) y[c] = 0.0;
+            }
+            const double pv = 1.0 + Qv[e0] * inv_a;
+            const double* dq = npq ? &Qdv[e0 * npq] : nullptr;
+            y[0] += x0 * pv;
+            for (int k = 0; k < npq; ++k) y[1 + k] += x[1 + k] * pv + x0_a * dq[k];
+            for (int k = npq; k < np; ++k) y[1 + k] += x[1 + k] * pv;
+          }
+          // Off-diagonals (e = e0 + 1 .. e1 - 1): P_ij = Q_ij / alpha_step, dP_ij = dQ_ij / alpha_step
+          for (arma::uword e = e0 + 1; e < e1; ++e) {
+            const arma::uword j = Qci[e];
+            double* y = &vn[j * S];
+            if (mn[j] != stn) {
+              mn[j] = stn; ws.nact.push_back(j);
+              for (int c = 0; c < S; ++c) y[c] = 0.0;
+            }
+            const double pv = Qv[e] * inv_a;
+            const double* dq = npq ? &Qdv[e * npq] : nullptr;
+            y[0] += x0 * pv;
+            for (int k = 0; k < npq; ++k) y[1 + k] += x[1 + k] * pv + x0_a * dq[k];
+            for (int k = npq; k < np; ++k) y[1 + k] += x[1 + k] * pv;
+          }
         }
       }
       for (arma::uword i : ws.act) zero_cell(ws.vc, i, S);
       std::swap(ws.vc, ws.vn);
       std::swap(ws.act, ws.nact);
+      double max_viol = 0.0;
+      const bool check_viol = (!PRESCALED && alpha_step < alpha_0);
       if (drop > 0.0 && !ws.act.empty()) {
         const double thr = drop / ((double)std::max(m, 1) * (double)ws.act.size());
         for (int k = 0; k < np; ++k) thr_d[k] = thr * Dk[k];
         std::size_t w = 0;
         for (std::size_t q = 0; q < ws.act.size(); ++q) {
           arma::uword j = ws.act[q];
-          if (negligible(&ws.vc[j * S], S, thr, thr_d.data())) { dropped += ws.vc[j * S]; zero_cell(ws.vc, j, S); } else ws.act[w++] = j;
+          if (negligible(&ws.vc[j * S], S, thr, thr_d.data())) {
+            dropped += ws.vc[j * S];
+            zero_cell(ws.vc, j, S);
+          } else {
+            ws.act[w++] = j;
+            if (check_viol && qdiag[j] > alpha_step) max_viol = std::max(max_viol, qdiag[j]);
+          }
         }
         ws.act.resize(w);
+      } else if (check_viol) {
+        for (arma::uword j : ws.act) {
+          if (qdiag[j] > alpha_step) max_viol = std::max(max_viol, qdiag[j]);
+        }
+      }
+      if (max_viol > 0.0) {
+        for (arma::uword i : ws.act) zero_cell(ws.vc, i, S);
+        for (arma::uword j : ws.ract) zero_cell(ws.res, j, S);
+        ws.act.clear();
+        ws.ract.clear();
+        alpha_req = max_viol;
+        return 0.0;
       }
       if ((n & 63) == 63 && ctl.stop()) break;
     }
@@ -165,16 +232,23 @@ double propagate_t(WorkG& ws, const PMat& P, int np_rt, double alpha_0, double t
   ws.act.clear();
   return dropped;
 }
-
 // dispatch to a version compiled for the parameter count (common sizes), else generic
-double propagate_g(WorkG& ws, const PMat& P, int np, double alpha_0, double t,
-                 double tol, double drop, CtlG& ctl, double log_tol_ext) {
-  const int q = P.npq;
-#define WALK_PG(A, B) if (np == A && q == B) return propagate_t<A, B>(ws, P, np, alpha_0, t, tol, drop, ctl, log_tol_ext);
-  WALK_PG(1,1) WALK_PG(2,2) WALK_PG(3,3) WALK_PG(4,4) WALK_PG(5,5) WALK_PG(6,6) WALK_PG(7,7) WALK_PG(8,8)
-  WALK_PG(2,1) WALK_PG(3,2) WALK_PG(4,3) WALK_PG(5,4) WALK_PG(6,5) WALK_PG(7,6) WALK_PG(8,7) WALK_PG(9,8)
-#undef WALK_PG
-  return propagate_t<-1, -1>(ws, P, np, alpha_0, t, tol, drop, ctl, log_tol_ext);
+double propagate_g(WorkG& ws, const PMat& Q, const double* qdiag, int np, double alpha_step,
+                 double alpha_0, double t, double tol, double drop, CtlG& ctl,
+                 double log_tol_ext, double& alpha_req, bool prescaled) {
+  const int q = Q.npq;
+  if (prescaled) {
+#define WALK_PGP(A, B) if (np == A && q == B) return propagate_t<A, B, true>(ws, Q, qdiag, np, alpha_step, alpha_0, t, tol, drop, ctl, log_tol_ext, alpha_req);
+    WALK_PGP(1,1) WALK_PGP(2,2) WALK_PGP(3,3) WALK_PGP(4,4) WALK_PGP(5,5) WALK_PGP(6,6) WALK_PGP(7,7) WALK_PGP(8,8)
+    WALK_PGP(2,1) WALK_PGP(3,2) WALK_PGP(4,3) WALK_PGP(5,4) WALK_PGP(6,5) WALK_PGP(7,6) WALK_PGP(8,7) WALK_PGP(9,8)
+#undef WALK_PGP
+    return propagate_t<-1, -1, true>(ws, Q, qdiag, np, alpha_step, alpha_0, t, tol, drop, ctl, log_tol_ext, alpha_req);
+  }
+#define WALK_PGA(A, B) if (np == A && q == B) return propagate_t<A, B, false>(ws, Q, qdiag, np, alpha_step, alpha_0, t, tol, drop, ctl, log_tol_ext, alpha_req);
+  WALK_PGA(1,1) WALK_PGA(2,2) WALK_PGA(3,3) WALK_PGA(4,4) WALK_PGA(5,5) WALK_PGA(6,6) WALK_PGA(7,7) WALK_PGA(8,8)
+  WALK_PGA(2,1) WALK_PGA(3,2) WALK_PGA(4,3) WALK_PGA(5,4) WALK_PGA(6,5) WALK_PGA(7,6) WALK_PGA(8,7) WALK_PGA(9,8)
+#undef WALK_PGA
+  return propagate_t<-1, -1, false>(ws, Q, qdiag, np, alpha_step, alpha_0, t, tol, drop, ctl, log_tol_ext, alpha_req);
 }
 
 // normalise the filtered vector on ws.act (value + derivatives) by its mass u;
@@ -193,9 +267,9 @@ inline void normalise_g(WorkG& ws, int np, double u, const std::vector<double>& 
 
 double segment_g(arma::uword i0, arma::uword i1, const arma::uword* Lcp, const arma::uword* Lri,
                  const double* Lv, const arma::vec& dt, const arma::rowvec& delta, double p,
-                 double dp_dlogit, int ip, arma::uword ns, const PMat& P, int np, double alpha_0,
-                 double tol, double prune, double drop, CtlG& ctl, std::vector<int>& zobs,
-                 WorkG& ws, double* g, const arma::mat& ddelta) {
+                 double dp_dlogit, int ip, arma::uword ns, const PMat& Q, const double* qdiag,
+                 int np, double alpha_0, bool prescaled, double tol, double prune, double drop,
+                 CtlG& ctl, std::vector<int>& zobs, WorkG& ws, double* g, const arma::mat& ddelta) {
   // ddelta: ns x npq matrix d delta_j / d theta_k for the rate parameters (delta = "stationary"),
   // or 0 columns for a fixed delta
   const int nd = (int)ddelta.n_cols;
@@ -254,11 +328,30 @@ double segment_g(arma::uword i0, arma::uword i1, const arma::uword* Lcp, const a
     double ltol = 0.0;                  // < 0: extended series (kTruncRelTol), as in segment_n2ll()
     double last_dropped = 0.0, last_wmax = 1.0;
     ws.sav_i.assign(ws.act.begin(), ws.act.end()); ws.sav_v.clear();
-    for (arma::uword j : ws.act) ws.sav_v.insert(ws.sav_v.end(), &ws.vc[j * S], &ws.vc[j * S] + S);
+    double a_max_act = 0.0;
+    if (prescaled) {
+      for (arma::uword j : ws.act) ws.sav_v.insert(ws.sav_v.end(), &ws.vc[j * S], &ws.vc[j * S] + S);
+    } else {
+      for (arma::uword j : ws.act) {
+        ws.sav_v.insert(ws.sav_v.end(), &ws.vc[j * S], &ws.vc[j * S] + S);
+        if (qdiag[j] > a_max_act) a_max_act = qdiag[j];
+      }
+    }
+    double alpha_step = (!prescaled && a_max_act > 0.0 && 1.5 * a_max_act < alpha_0) ? (1.5 * a_max_act) : alpha_0;
+    const double trunc_fac = prescaled ? 2.0 : 4.0;
     arma::uword k0 = Lcp[i], k1 = Lcp[i + 1];
     double u = 0.0;
     for (;;) {
-    const double dropped = propagate_g(ws, P, np, alpha_0, dt(i), tol, dcur, ctl, ltol);
+    double alpha_req = 0.0;
+    const double dropped = propagate_g(ws, Q, qdiag, np, alpha_step, alpha_0, dt(i), tol, dcur, ctl, ltol, alpha_req, prescaled);
+    if (alpha_req > 0.0 && !*ctl.abort) {
+      ws.act.assign(ws.sav_i.begin(), ws.sav_i.end());
+      for (std::size_t q = 0; q < ws.sav_i.size(); ++q)
+        for (int c = 0; c < S; ++c) ws.vc[ws.sav_i[q] * S + c] = ws.sav_v[q * S + c];
+      double next_a = std::max(2.0 * alpha_step, 1.5 * alpha_req);
+      alpha_step = (next_a < 0.85 * alpha_0) ? next_a : alpha_0;
+      continue;
+    }
     double wmax = 1.0;
     last_dropped = dcur > 0.0 ? dropped : 0.0;
     u = 0.0;
@@ -313,8 +406,8 @@ double segment_g(arma::uword i0, arma::uword i1, const arma::uword* Lcp, const a
     // same decisions as segment_n2ll() (u is the same number there), so value and gradient match
     const bool redo_drop = dcur > 0.0 && dropped > 0.0 && !(dropped * wmax <= kDropRelTolG * u);
     const double cur_tol = (ltol < 0.0) ? std::exp(ltol) : tol;
-    const bool redo_trunc = dt(i) > 0.0 && alpha_0 > 0.0 && ltol > kTruncMinLogTol &&
-                            !(2.0 * cur_tol * wmax <= kTruncRelTol * u);
+    const bool redo_trunc = dt(i) > 0.0 && alpha_step > 0.0 && ltol > kTruncMinLogTol &&
+                            !(trunc_fac * cur_tol * wmax <= kTruncRelTol * u);
     if ((redo_drop || redo_trunc) && !*ctl.abort) {
       for (arma::uword j : ws.act) zero_cell(ws.vc, j, S);
       for (arma::uword j : ws.ract) zero_cell(ws.res, j, S);
@@ -323,7 +416,7 @@ double segment_g(arma::uword i0, arma::uword i1, const arma::uword* Lcp, const a
         for (int c = 0; c < S; ++c) ws.vc[ws.sav_i[q] * S + c] = ws.sav_v[q * S + c];
       if (redo_drop) dcur = 0.0;
       if (redo_trunc) {
-        double target = (u > 0.0) ? std::log(kTruncRelTol * u / (20.0 * wmax)) : std::log(cur_tol) - 46.0;
+        double target = (u > 0.0) ? std::log(kTruncRelTol * u / (10.0 * trunc_fac * wmax)) : std::log(cur_tol) - 46.0;
         ltol = std::max(kTruncMinLogTol, std::min(target, std::log(cur_tol) - 2.3));
       }
       continue;
@@ -555,16 +648,22 @@ Rcpp::List ctmc_n2ll_grad_arma(
   (void)E;
 
   // ---- rates and their derivatives --------------------------------------
-  PMat P; P.npq = npq;
-  build_Q_grad(P, from_to, Xb_q_r, Xb_q_m, X_q_r, X_q_m, hij, ns, link_r, a_r, l_r, u_r,
+  // When p > 0 & prune == 0 all cells stay active so alpha_step == alpha_0; pre-scale Q -> P once.
+  const bool prescaled = (p > 0.0 && prune == 0.0);
+  PMat Q; Q.npq = npq;
+  build_Q_grad(Q, from_to, Xb_q_r, Xb_q_m, X_q_r, X_q_m, hij, ns, link_r, a_r, l_r, u_r,
                link_m, a_m, form, k_sde, norm, clip, sde_a);
-  // uniformization rate (held fixed when differentiating, see top); scale Q to P = I + Q/alpha
+  std::vector<double> qdiag(ns, 0.0);
   double alpha_0 = 0.0;
-  for (int i = 0; i < ns; ++i) alpha_0 = std::max(alpha_0, std::abs(P.v[P.rp[i]]));
-  if (alpha_0 > 0.0) {
-    for (arma::uword q = 0; q < P.v.size(); ++q) P.v[q] /= alpha_0;
-    for (int i = 0; i < ns; ++i) P.v[P.rp[i]] += 1.0;
-    for (std::size_t q = 0; q < P.dv.size(); ++q) P.dv[q] /= alpha_0;
+  for (int i = 0; i < ns; ++i) {
+    qdiag[i] = std::max(0.0, -Q.v[Q.rp[i]]);
+    if (qdiag[i] > alpha_0) alpha_0 = qdiag[i];
+  }
+  if (prescaled && alpha_0 > 0.0) {
+    const double inv_a0 = 1.0 / alpha_0;
+    for (arma::uword q = 0; q < Q.v.size(); ++q) Q.v[q] *= inv_a0;
+    for (int i = 0; i < ns; ++i) Q.v[Q.rp[i]] += 1.0;
+    for (std::size_t q = 0; q < Q.dv.size(); ++q) Q.dv[q] *= inv_a0;
   }
   if (ddelta.n_cols != 0 && ((int)ddelta.n_cols != npq || (int)ddelta.n_rows != ns))
     Rcpp::stop("ddelta must be ns x (number of rate parameters) or have 0 columns");
@@ -613,8 +712,8 @@ Rcpp::List ctmc_n2ll_grad_arma(
       arma::uword i0 = seg_start(s), i1 = (s + 1 < Sg) ? seg_start(s + 1) : N;
       if (abort) break;
       try {
-        out(s) = segment_g(i0, i1, Lcp, Lri, Lv, dt, delta, p, dp_dlogit, ip, ns, P, np, alpha_0,
-                           eq_prec, prune, drop, ctl, zo[s], wss[tid], Gp + s * np, ddelta);
+        out(s) = segment_g(i0, i1, Lcp, Lri, Lv, dt, delta, p, dp_dlogit, ip, ns, Q, qdiag.data(),
+                           np, alpha_0, prescaled, eq_prec, prune, drop, ctl, zo[s], wss[tid], Gp + s * np, ddelta);
         if (!std::isfinite(out(s))) for (int k = 0; k < np; ++k) Gp[s * np + k] = 0.0;
       } catch (...) {
 #ifdef _OPENMP

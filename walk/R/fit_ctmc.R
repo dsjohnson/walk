@@ -164,7 +164,7 @@ fit_ctmc <- function(walk_data,
     fwd <- paste(walk_data$q_m$from_cellx, walk_data$q_m$cellx)
     rev <- paste(walk_data$q_m$cellx, walk_data$q_m$from_cellx)
     ud_closed <- all(rev %in% fwd)
-    if(!ud_closed) warning("Some neighbour relations are not symmetric; the closed-form limiting ",
+    if(!ud_closed) warning("Some neighbor relations are not symmetric; the closed-form limiting ",
                            "distribution of form = 'logistic' does not hold and a numerical one is used.")
   }
   
@@ -350,23 +350,37 @@ hess_from_grad <- function(gfun, x, eps = 1e-4){
 
 # Rate guard used by fit_ctmc(): returns a function g(par) that is TRUE (reject) if the
 # uniformization rate at 'par' exceeds 'factor' times the largest rate at a point accepted so
-# far (the first point is always accepted).
+# far (the first point is always accepted). With step-adaptive uniformization (p = FALSE),
+# only cells carrying observation likelihood and their 1-hop neighbors are guarded, so rate
+# spikes in unvisited corners of the raster do not falsely reject trial steps. With p = TRUE
+# (outlier mixture), all cells are active and the global maximum rate is guarded.
 #' @noRd
 make_rate_guard <- function(data_list, factor = 10){
   amax <- NA_real_
+  guard_cells <- NULL
+  if(is.null(data_list$par_map$logit_p) && !is.null(data_list$L)){
+    obs_cells <- which(Matrix::colSums(data_list$L) > 0)
+    if(length(obs_cells)){
+      from1 <- data_list$from + 1L
+      to1 <- data_list$to + 1L
+      in_obs <- from1 %in% obs_cells | to1 %in% obs_cells
+      guard_cells <- sort(unique(c(obs_cells, from1[in_obs], to1[in_obs])))
+    }
+  }
   function(par){
-    a <- unif_rate(par, data_list)
+    a <- unif_rate(par, data_list, cells = guard_cells)
     if(is.na(amax)) { amax <<- a; return(FALSE) }
     if(is.finite(a) && a <= factor * amax) { amax <<- max(amax, a); return(FALSE) }
     TRUE
   }
 }
 
-# Uniformization rate alpha_0 = max_i |Q_ii| at 'par' (the cost of one likelihood evaluation is
-# proportional to it).
+# Effective uniformization rate max_i |Q_ii| over 'cells' (or all cells if NULL).
 #' @noRd
-unif_rate <- function(par, data_list){
-  a <- tryCatch(max(abs(Matrix::diag(get_Q(list(par = par, data_list = data_list))))),
-                error = function(e) Inf)
+unif_rate <- function(par, data_list, cells = NULL){
+  a <- tryCatch({
+    d <- abs(Matrix::diag(get_Q(list(par = par, data_list = data_list))))
+    if(is.null(cells)) max(d) else max(d[cells])
+  }, error = function(e) Inf)
   if(is.na(a)) Inf else a
 }

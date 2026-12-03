@@ -13,7 +13,7 @@
 //
 //  (1) Support tracking, as in the likelihood (ctmc_n2ll_joint.cpp): every uniformization
 //      mat-vec only visits the cells that currently carry probability (forward) or likelihood
-//      (backward) and their neighbours. This is exact: all other cells are structurally zero.
+//      (backward) and their neighbors. This is exact: all other cells are structurally zero.
 //      ctmc_predict_arma() multiplies dense ns-vectors by P at every term of every step, so its
 //      cost grows with the size of the raster even when the animal only uses a small part of it.
 //  (2) Memory: the filtered vectors are stored sparsely (indices + values on their support), and
@@ -53,6 +53,8 @@ struct WorkspaceP {
   std::vector<double> vc, vn, res;
   std::vector<unsigned int> mark_n, mark_r, mark_c;
   std::vector<arma::uword> act, nact, ract;
+  std::vector<arma::uword> sav_i;
+  std::vector<double> sav_v;
   unsigned int stamp_n = 0, stamp_r = 0, stamp_c = 0;
   explicit WorkspaceP(arma::uword ns)
       : vc(ns, 0.0), vn(ns, 0.0), res(ns, 0.0), mark_n(ns, 0), mark_r(ns, 0), mark_c(ns, 0) {
@@ -60,12 +62,9 @@ struct WorkspaceP {
   }
 };
 
-// x (values ws.vc on index list ws.act) -> x * M^n series, M given in CSC form whose column i is
-// row i of the operator (forward: CSC of P^T, i.e. v P; backward: CSC of P, i.e. v P^T).
-// Result in ws.res on ws.ract; ws.vc/ws.act are cleared. Returns the mass dropped.
-double propagate_p(WorkspaceP& ws, const arma::uword* cp, const arma::uword* ri, const double* vv,
-                   double alpha_0, double t, double tol, double drop, CtlP& ctl,
-                   double log_tol_ext) {
+double propagate_p_prescaled(WorkspaceP& ws, const arma::uword* Pcp, const arma::uword* Pri,
+                             const double* Pv, double alpha_0, double t, double tol, double drop,
+                             CtlP& ctl, double log_tol_ext) {
   double dropped = 0.0;
   ws.ract.clear();
   ++ws.stamp_r;
@@ -92,12 +91,16 @@ double propagate_p(WorkspaceP& ws, const arma::uword* cp, const arma::uword* ri,
     if (n < m) {
       ++ws.stamp_n;
       ws.nact.clear();
+      const double* vc = ws.vc.data();
+      double* vn = ws.vn.data();
+      unsigned int* mn = ws.mark_n.data();
+      const unsigned int stn = ws.stamp_n;
       for (arma::uword i : ws.act) {
-        double vi = ws.vc[i];
-        for (arma::uword k = cp[i]; k < cp[i + 1]; ++k) {
-          arma::uword j = ri[k];
-          if (ws.mark_n[j] != ws.stamp_n) { ws.mark_n[j] = ws.stamp_n; ws.vn[j] = 0.0; ws.nact.push_back(j); }
-          ws.vn[j] += vi * vv[k];
+        const double vi = vc[i];
+        for (arma::uword k = Pcp[i]; k < Pcp[i + 1]; ++k) {
+          const arma::uword j = Pri[k];
+          if (mn[j] != stn) { mn[j] = stn; vn[j] = 0.0; ws.nact.push_back(j); }
+          vn[j] += vi * Pv[k];
         }
       }
       for (arma::uword i : ws.act) ws.vc[i] = 0.0;
@@ -111,6 +114,101 @@ double propagate_p(WorkspaceP& ws, const arma::uword* cp, const arma::uword* ri,
           if (ws.vc[j] < thr) { dropped += ws.vc[j]; ws.vc[j] = 0.0; } else ws.act[w++] = j;
         }
         ws.act.resize(w);
+      }
+      if ((n & 63) == 63 && ctl.stop()) break;
+    }
+  }
+  for (arma::uword i : ws.act) ws.vc[i] = 0.0;
+  ws.act.clear();
+  return dropped;
+}
+
+// x (values ws.vc on index list ws.act) -> x * exp(M t) via step-adaptive uniformization
+// with M = Q (forward) or Q^T (backward) stored in QFlat + qdiag[i] = |Q_ii|.
+// Result in ws.res on ws.ract; ws.vc/ws.act are cleared. On rate violation sets alpha_req > 0.
+double propagate_p(WorkspaceP& ws, const QFlat& Q, const double* qdiag,
+                   double alpha_step, double alpha_0, double t, double tol, double drop, CtlP& ctl,
+                   double log_tol_ext, double& alpha_req, bool prescaled) {
+  alpha_req = 0.0;
+  if (prescaled) {
+    return propagate_p_prescaled(ws, Q.rp.data(), Q.ci.data(), Q.v.data(), alpha_0, t, tol, drop, ctl, log_tol_ext);
+  }
+  double dropped = 0.0;
+  ws.ract.clear();
+  ++ws.stamp_r;
+  if (t <= 0.0 || alpha_step <= 0.0) {
+    for (arma::uword i : ws.act) {
+      ws.res[i] = ws.vc[i]; ws.mark_r[i] = ws.stamp_r; ws.ract.push_back(i); ws.vc[i] = 0.0;
+    }
+    ws.act.clear();
+    return 0.0;
+  }
+  const arma::uword* Qrp = Q.rp.data();
+  const arma::uword* Qci = Q.ci.data();
+  const double* Qv = Q.v.data();
+  const double inv_a = 1.0 / alpha_step;
+  double alpha = alpha_step * t;
+  int m_lower, m;
+  if (log_tol_ext < 0.0) { m_lower = 0; m = poisson_m_upper(alpha, log_tol_ext); }
+  else poisson_window(alpha, tol, m_lower, m);
+  double la = std::log(alpha);
+  for (int n = 0; n <= m; ++n) {
+    if (n >= m_lower) {
+      double pn = std::exp(n * la - alpha - std::lgamma(n + 1));
+      for (arma::uword i : ws.act) {
+        if (ws.mark_r[i] != ws.stamp_r) { ws.mark_r[i] = ws.stamp_r; ws.res[i] = 0.0; ws.ract.push_back(i); }
+        ws.res[i] += pn * ws.vc[i];
+      }
+    }
+    if (n < m) {
+      ++ws.stamp_n;
+      ws.nact.clear();
+      const double* vc = ws.vc.data();
+      double* vn = ws.vn.data();
+      unsigned int* mn = ws.mark_n.data();
+      const unsigned int stn = ws.stamp_n;
+      for (arma::uword i : ws.act) {
+        const double vi = vc[i];
+        const double vi_a = vi * inv_a;
+        if (mn[i] != stn) { mn[i] = stn; vn[i] = 0.0; ws.nact.push_back(i); }
+        vn[i] += vi - vi_a * qdiag[i];
+        for (arma::uword k = Qrp[i]; k < Qrp[i + 1]; ++k) {
+          const arma::uword j = Qci[k];
+          if (mn[j] != stn) { mn[j] = stn; vn[j] = 0.0; ws.nact.push_back(j); }
+          vn[j] += vi_a * Qv[k];
+        }
+      }
+      for (arma::uword i : ws.act) ws.vc[i] = 0.0;
+      std::swap(ws.vc, ws.vn);
+      std::swap(ws.act, ws.nact);
+      double max_viol = 0.0;
+      const bool check_viol = (alpha_step < alpha_0);
+      if (drop > 0.0 && !ws.act.empty()) {
+        const double thr = drop / ((double)std::max(m, 1) * (double)ws.act.size());
+        std::size_t w = 0;
+        for (std::size_t q = 0; q < ws.act.size(); ++q) {
+          arma::uword j = ws.act[q];
+          if (ws.vc[j] < thr) {
+            dropped += ws.vc[j];
+            ws.vc[j] = 0.0;
+          } else {
+            ws.act[w++] = j;
+            if (check_viol && qdiag[j] > alpha_step) max_viol = std::max(max_viol, qdiag[j]);
+          }
+        }
+        ws.act.resize(w);
+      } else if (check_viol) {
+        for (arma::uword j : ws.act) {
+          if (qdiag[j] > alpha_step) max_viol = std::max(max_viol, qdiag[j]);
+        }
+      }
+      if (max_viol > 0.0) {
+        for (arma::uword i : ws.act) ws.vc[i] = 0.0;
+        for (arma::uword j : ws.ract) ws.res[j] = 0.0;
+        ws.act.clear();
+        ws.ract.clear();
+        alpha_req = max_viol;
+        return 0.0;
       }
       if ((n & 63) == 63 && ctl.stop()) break;
     }
@@ -183,14 +281,14 @@ void smooth_row(const Filt& F, arma::uword k, int grow, bool bconst, const Works
 
 void segment_smooth(arma::uword i0, arma::uword i1, const arma::uword* Lcp, const arma::uword* Lri,
                     const double* Lv, const arma::vec& dt, const arma::rowvec& delta, double p,
-                    arma::uword ns, const arma::uword* Fcp, const arma::uword* Fri, const double* Fv,
-                    const arma::uword* Bcp, const arma::uword* Bri, const double* Bv, double alpha_0,
-                    double tol, double drop, double trunc_tol, CtlP& ctl, WorkspaceP& ws, SegOut& so) {
+                    arma::uword ns, const QFlat& Qf, const QFlat& Qb, const double* qdiag, double alpha_0,
+                    bool prescaled, double tol, double drop, double trunc_tol, CtlP& ctl,
+                    WorkspaceP& ws, SegOut& so) {
   const bool full = (p > 0.0);
   const arma::uword n = i1 - i0;
   Filt F;
   F.ptr.assign(n + 1, 0);
-  std::vector<double> scale(n, 0.0), ltol_step(n, 0.0);
+  std::vector<double> scale(n, 0.0), ltol_step(n, 0.0), alpha_fwd(n, 0.0);
 
   // ---- first observation: alpha = delta % emission -------------------------
   {
@@ -213,21 +311,35 @@ void segment_smooth(arma::uword i0, arma::uword i1, const arma::uword* Lcp, cons
     if (k1 > k0) { double lm = 0.0; for (arma::uword q = k0; q < k1; ++q) lm = std::max(lm, Lv[q]);
                    wmax = full ? (1.0 - p) * lm + p / ns : lm; }
     double dcur = drop, ltol = 0.0, u = 0.0;
+    double a_max_act = 0.0;
+    if (!prescaled) {
+      for (std::size_t q = F.ptr[k - 1]; q < F.ptr[k]; ++q) {
+        if (qdiag[F.idx[q]] > a_max_act) a_max_act = qdiag[F.idx[q]];
+      }
+    }
+    double alpha_step = (!prescaled && a_max_act > 0.0 && 1.5 * a_max_act < alpha_0) ? (1.5 * a_max_act) : alpha_0;
+    const double trunc_fac = prescaled ? 2.0 : 4.0;
     for (;;) {
       ws.act.clear();
       for (std::size_t q = F.ptr[k - 1]; q < F.ptr[k]; ++q) { arma::uword j = F.idx[q]; ws.vc[j] = F.val[q]; ws.act.push_back(j); }
-      const double dropped = propagate_p(ws, Fcp, Fri, Fv, alpha_0, dt(i), tol, dcur, ctl, ltol);
+      double alpha_req = 0.0;
+      const double dropped = propagate_p(ws, Qf, qdiag, alpha_step, alpha_0, dt(i), tol, dcur, ctl, ltol, alpha_req, prescaled);
+      if (alpha_req > 0.0 && !*ctl.abort) {
+        double next_a = std::max(2.0 * alpha_step, 1.5 * alpha_req);
+        alpha_step = (next_a < 0.85 * alpha_0) ? next_a : alpha_0;
+        continue;
+      }
       u = emit(ws, k0, k1, Lri, Lv, p, ns, full);
       const bool redo_drop = dcur > 0.0 && dropped > 0.0 && !(dropped * wmax <= kDropRelTolP * u);
       const double cur_tol = (ltol < 0.0) ? std::exp(ltol) : tol;
-      const bool redo_trunc = dt(i) > 0.0 && alpha_0 > 0.0 && ltol > kTruncMinLogTol &&
-                              !(2.0 * cur_tol * wmax <= kTruncRelTol * u);
+      const bool redo_trunc = dt(i) > 0.0 && alpha_step > 0.0 && ltol > kTruncMinLogTol &&
+                              !(trunc_fac * cur_tol * wmax <= kTruncRelTol * u);
       if ((redo_drop || redo_trunc) && !*ctl.abort) {
         for (arma::uword j : ws.act) ws.vc[j] = 0.0;
         ws.act.clear();
         if (redo_drop) dcur = 0.0;
         if (redo_trunc) {
-          double target = (u > 0.0) ? std::log(kTruncRelTol * u / (20.0 * wmax)) : std::log(cur_tol) - 46.0;
+          double target = (u > 0.0) ? std::log(kTruncRelTol * u / (10.0 * trunc_fac * wmax)) : std::log(cur_tol) - 46.0;
           ltol = std::max(kTruncMinLogTol, std::min(target, std::log(cur_tol) - 2.3));
         }
         continue;
@@ -236,7 +348,7 @@ void segment_smooth(arma::uword i0, arma::uword i1, const arma::uword* Lcp, cons
     }
     if (*ctl.abort) return;
     if (!(u > 0.0)) { for (arma::uword j : ws.act) ws.vc[j] = 0.0; ws.act.clear(); so.zero_obs = (int)i + 1; return; }
-    scale[k] = u; ltol_step[k] = ltol;
+    scale[k] = u; ltol_step[k] = ltol; alpha_fwd[k] = alpha_step;
     for (arma::uword j : ws.act) { F.idx.push_back((std::uint32_t)j); F.val.push_back(ws.vc[j] / u); ws.vc[j] = 0.0; }
     ws.act.clear();
     F.ptr[k + 1] = F.idx.size();
@@ -290,7 +402,33 @@ void segment_smooth(arma::uword i0, arma::uword i1, const arma::uword* Lcp, cons
       for (arma::uword j : ws.ract) ws.res[j] = 0.0;
     }
     // beta_{k-1} = exp(Q dt) b / scale_k  (row form: b exp(Q^T dt))
-    propagate_p(ws, Bcp, Bri, Bv, alpha_0, dt(i), tol, 0.0, ctl, ltol_step[k]);
+    if (prescaled) {
+      double alpha_req = 0.0;
+      propagate_p(ws, Qb, qdiag, alpha_0, alpha_0, dt(i), tol, 0.0, ctl, ltol_step[k], alpha_req, true);
+    } else {
+      ws.sav_i.assign(ws.act.begin(), ws.act.end());
+      ws.sav_v.clear();
+      double a_max_b = 0.0;
+      for (arma::uword j : ws.act) {
+        ws.sav_v.push_back(ws.vc[j]);
+        if (qdiag[j] > a_max_b) a_max_b = qdiag[j];
+      }
+      double alpha_b = std::max(alpha_fwd[k], 1.5 * a_max_b);
+      alpha_b = (alpha_b > 0.0 && alpha_b < 0.85 * alpha_0) ? alpha_b : alpha_0;
+      for (;;) {
+        double alpha_req = 0.0;
+        propagate_p(ws, Qb, qdiag, alpha_b, alpha_0, dt(i), tol, 0.0, ctl, ltol_step[k], alpha_req, false);
+        if (alpha_req > 0.0 && !*ctl.abort) {
+          ws.act.assign(ws.sav_i.begin(), ws.sav_i.end());
+          for (std::size_t q = 0; q < ws.sav_i.size(); ++q) ws.vc[ws.sav_i[q]] = ws.sav_v[q];
+          double next_a = std::max(2.0 * alpha_b, 1.5 * alpha_req);
+          alpha_b = (next_a < 0.85 * alpha_0) ? next_a : alpha_0;
+          continue;
+        }
+        break;
+      }
+    }
+    if (*ctl.abort) return;
     const double sc = scale[k];
     for (arma::uword j : ws.ract) ws.res[j] /= sc;
     smooth_row(F, k - 1, (int)(i - 1), false, ws, trunc_tol, so, tmp);
@@ -331,10 +469,10 @@ Rcpp::List ctmc_predict_joint_arma(
 
   arma::sp_mat Q = build_Q(from_to, Xb_q_r, Xb_q_m, hij, ns, link_r, a_r, l_r, u_r,
                            link_m, a_m, form, k, norm, clip, sde_a);
-  arma::sp_mat P;
-  double alpha_0 = uniformization_P(Q, P);
-  arma::sp_mat Pt = P.t();
-  Pt.sync(); P.sync();
+  const bool prescaled = (p > 0.0);
+  std::vector<double> qdiag;
+  QFlat Qf, Qb;
+  double alpha_0 = build_QFlat(Q, qdiag, &Qf, &Qb, prescaled);
   arma::sp_mat Lc(L);
   Lc.sync();
 
@@ -376,8 +514,7 @@ Rcpp::List ctmc_predict_joint_arma(
       if (abort) break;
       try {
         segment_smooth(i0, i1, Lc.col_ptrs, Lc.row_indices, Lc.values, dt, delta, p, ns,
-                       Pt.col_ptrs, Pt.row_indices, Pt.values, P.col_ptrs, P.row_indices, P.values,
-                       alpha_0, eq_prec, drop, trunc_tol, ctl, wss[tid], so[s]);
+                       Qf, Qb, qdiag.data(), alpha_0, prescaled, eq_prec, drop, trunc_tol, ctl, wss[tid], so[s]);
       } catch (...) {
 #ifdef _OPENMP
         #pragma omp atomic write

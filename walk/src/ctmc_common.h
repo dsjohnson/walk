@@ -26,12 +26,14 @@ inline void emission_update(arma::rowvec& v, const arma::sp_mat& Li, double p, i
 }
 
 // Poisson truncation window [m_lower, m] for uniformization rate alpha at
-// tolerance tol: the terms n < m_lower carry < tol of the mass on the left,
-// and the terms n <= m carry >= 1 - tol in total.
+// tolerance tol. Uses a per-tail tolerance of tol / 4 (clamped at 1e-15 so
+// 1 - tw stays strictly below 1 in double precision) so the two-sided window
+// and step-adaptive local rate stay within O(tol) of the exact exponential.
 inline void poisson_window(double alpha, double tol, int& m_lower, int& m) {
+  const double tw = std::max(0.25 * tol, 1e-15);
   m = 0;
   double rs = 0.0;
-  while (rs < (1.0 - tol)) {
+  while (rs < (1.0 - tw)) {
     rs += std::exp(m * std::log(alpha) - alpha - std::lgamma(m + 1));
     m++;
     if (m > 1000000) break;        // safety guard
@@ -40,7 +42,7 @@ inline void poisson_window(double alpha, double tol, int& m_lower, int& m) {
   double ls = 0.0;
   for (int n = 0; n <= m; ++n) {
     ls += std::exp(n * std::log(alpha) - alpha - std::lgamma(n + 1));
-    if (ls < tol) m_lower = n; else break;
+    if (ls < tw) m_lower = n; else break;
   }
 }
 
@@ -76,6 +78,96 @@ inline void check_seg_start(const arma::uvec& seg_start, arma::uword N) {
   for (arma::uword s = 1; s < seg_start.n_elem; ++s)
     if (seg_start(s) <= seg_start(s - 1) || seg_start(s) >= N)
       Rcpp::stop("seg_start must be strictly increasing and < N");
+}
+
+// Flat CSR storage of Q (forward: row i = transitions out of i) or Q^T (backward: row i =
+// transitions into i), paired with qdiag[i] = |Q_ii| >= 0.
+// - prescaled = false (step-adaptive): stores ONLY off-diagonal entries of Q / Q^T so
+//   v * (I + Q / alpha_step) evaluates for any local rate without branches in the edge loop.
+// - prescaled = true (fixed global alpha_0, e.g. p > 0 & prune == 0): stores P = I + Q / alpha_0
+//   (or P^T) including the diagonal entry so the mat-vec runs a single unified loop with no
+//   per-edge division or separate diagonal update.
+struct QFlat {
+  std::vector<arma::uword> rp, ci;
+  std::vector<double> v;
+};
+
+inline double build_QFlat(const arma::sp_mat& Q_in, std::vector<double>& qdiag,
+                          QFlat* fwd, QFlat* bwd, bool prescaled = false) {
+  arma::sp_mat Q(Q_in);
+  Q.sync();
+  const arma::uword ns = Q.n_rows;
+  const arma::uword* cp = Q.col_ptrs;
+  const arma::uword* ri = Q.row_indices;
+  const double* vv = Q.values;
+
+  qdiag.assign(ns, 0.0);
+  std::vector<arma::uword> fcnt(fwd ? ns : 0, 0);
+  std::vector<arma::uword> bcnt(bwd ? ns : 0, 0);
+  for (arma::uword col = 0; col < ns; ++col) {
+    for (arma::uword k = cp[col]; k < cp[col + 1]; ++k) {
+      arma::uword row = ri[k];
+      if (row == col) {
+        qdiag[row] = std::max(0.0, -vv[k]);
+      } else {
+        if (fwd) fcnt[row]++;
+        if (bwd) bcnt[col]++;
+      }
+    }
+  }
+  double alpha_0 = 0.0;
+  for (arma::uword i = 0; i < ns; ++i) alpha_0 = std::max(alpha_0, qdiag[i]);
+
+  const bool add_diag = prescaled && alpha_0 > 0.0;
+  const double inv_a0 = add_diag ? (1.0 / alpha_0) : 1.0;
+
+  std::vector<arma::uword> fpos, bpos;
+  if (fwd) {
+    fwd->rp.assign(ns + 1, 0);
+    for (arma::uword i = 0; i < ns; ++i) fwd->rp[i + 1] = fwd->rp[i] + fcnt[i] + (add_diag ? 1 : 0);
+    fwd->ci.assign(fwd->rp[ns], 0);
+    fwd->v.assign(fwd->rp[ns], 0.0);
+    fpos.assign(fwd->rp.begin(), fwd->rp.begin() + ns);
+    if (add_diag) {
+      for (arma::uword i = 0; i < ns; ++i) {
+        arma::uword q = fpos[i]++;
+        fwd->ci[q] = i;
+        fwd->v[q] = 1.0 - qdiag[i] * inv_a0;
+      }
+    }
+  }
+  if (bwd) {
+    bwd->rp.assign(ns + 1, 0);
+    for (arma::uword i = 0; i < ns; ++i) bwd->rp[i + 1] = bwd->rp[i] + bcnt[i] + (add_diag ? 1 : 0);
+    bwd->ci.assign(bwd->rp[ns], 0);
+    bwd->v.assign(bwd->rp[ns], 0.0);
+    bpos.assign(bwd->rp.begin(), bwd->rp.begin() + ns);
+    if (add_diag) {
+      for (arma::uword i = 0; i < ns; ++i) {
+        arma::uword q = bpos[i]++;
+        bwd->ci[q] = i;
+        bwd->v[q] = 1.0 - qdiag[i] * inv_a0;
+      }
+    }
+  }
+  for (arma::uword col = 0; col < ns; ++col) {
+    for (arma::uword k = cp[col]; k < cp[col + 1]; ++k) {
+      arma::uword row = ri[k];
+      if (row == col) continue;
+      const double val = vv[k] * inv_a0;
+      if (fwd) {
+        arma::uword q = fpos[row]++;
+        fwd->ci[q] = col;
+        fwd->v[q] = val;
+      }
+      if (bwd) {
+        arma::uword q = bpos[col]++;
+        bwd->ci[q] = row;
+        bwd->v[q] = val;
+      }
+    }
+  }
+  return alpha_0;
 }
 
 #endif // WALK_CTMC_COMMON_H

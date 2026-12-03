@@ -53,7 +53,7 @@ get_Q <- function(fit, clip=TRUE, sparse=TRUE){
 #' \code{hpd=c(0.5, 0.95)} will return 2 extra columns with 50 and 95% HPD densities. 
 #' @param clip If truncation was used for the rate matrix during model fitting, should it be used here?
 #' @param method Method used for eigen decomposition. One of \code{"lu"} or \code{"arpack"}. For
-#' `form = "logistic"` (with symmetric neighbourhoods) the default is the exact closed form
+#' `form = "logistic"` (with symmetric neighborhoods) the default is the exact closed form
 #' (\code{"closed"}, see \code{\link{lim_ud_logistic}}); \code{"lu"} or \code{"arpack"} can still be requested.
 #' @param ... Extra arguments to pass to \code{\link[rARPACK]{eigs}}
 #' @return An object of class \code{"ctmc_ud"} (a \code{data.frame}) containing cell
@@ -69,7 +69,7 @@ get_lim_ud <- function(fit=NULL, hpd=NULL, clip=TRUE, method=NULL,...){
   
   if(is.null(method)) method <- if(ud_closed_ok(fit$data_list)) "closed" else "lu"
   if(method=="closed"){
-    if(!ud_closed_ok(fit$data_list)) stop("method = 'closed' needs form = 'logistic' with symmetric neighbourhoods.")
+    if(!ud_closed_ok(fit$data_list)) stop("method = 'closed' needs form = 'logistic' with symmetric neighborhoods.")
     ud <- lim_ud_logistic(fit$par, fit$data_list, clip = clip)$ud
     return(lim_ud_finish(ud, fit, hpd))
   }

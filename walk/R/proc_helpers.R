@@ -93,7 +93,7 @@ proc_check_threads <- function(nthreads){
 
 # Cell likelihoods + output assembly shared by proc_telem() and proc_Langevin().
 # x, y: projected locations (units of cell_data); sxx, syy, sxy: error covariance;
-# max_err: per-location neighbourhood radius (NA / <= 0 = no usable error information:
+# max_err: per-location neighborhood radius (NA / <= 0 = no usable error information:
 # the location's own cell gets likelihood 1).
 proc_lik <- function(x, y, sxx, syy, sxy, max_err, cell_data, times, return_type, trunc,
                      return_inadmissible, nthreads, neighborhood){

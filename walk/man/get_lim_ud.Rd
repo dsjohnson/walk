@@ -15,7 +15,7 @@ get_lim_ud(fit = NULL, hpd = NULL, clip = TRUE, method = NULL, ...)
 \item{clip}{If truncation was used for the rate matrix during model fitting, should it be used here?}
 
 \item{method}{Method used for eigen decomposition. One of \code{"lu"} or \code{"arpack"}. For
-\code{form = "logistic"} (with symmetric neighbourhoods) the default is the exact closed form
+\code{form = "logistic"} (with symmetric neighborhoods) the default is the exact closed form
 (\code{"closed"}, see \code{\link{lim_ud_logistic}}); \code{"lu"} or \code{"arpack"} can still be requested.}
 
 \item{...}{Extra arguments to pass to \code{\link[rARPACK]{eigs}}}

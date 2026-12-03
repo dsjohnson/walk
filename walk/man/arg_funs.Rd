@@ -58,7 +58,7 @@ See Details.}
 Define specifics for model structure and fitting control
 }
 \details{
-\strong{Soft-plus drift for the SDE form.} With \code{form = "sde"} the rate from cell i to neighbour j is
+\strong{Soft-plus drift for the SDE form.} With \code{form = "sde"} the rate from cell i to neighbor j is
 \verb{q_ij = exp(beta_q_r)/(k h^2) + f(mu_ij)/((k/2) h)}, where \code{mu_ij} is the linear predictor of the
 movement model (the drift along the edge) and \code{h} the edge length. Both transforms satisfy
 \code{f(x) - f(-x) = x}, so the net drift between two cells, and hence the meaning of \code{beta_q_m}
@@ -73,18 +73,18 @@ enough for one landscape need not be for another; check a fit with \code{\link{s
 a kink wherever an edge drift changes sign; the exact gradient of \code{\link{fit_ctmc}} handles this,
 so the soft plus is mainly useful when optimisation stalls at a kink.
 
-\strong{The "logistic" form.} With \code{form = "logistic"} the rate from cell i to neighbour j is
+\strong{The "logistic" form.} With \code{form = "logistic"} the rate from cell i to neighbor j is
 \verb{q_ij = lambda_i * logistic((x_j - x_i)'b)}, where \code{lambda_i} is the residency model (\code{q_r}, with
 coefficients \code{beta_q_r}) and \verb{x_i'b} is a cell-level potential: the \code{q_m} formula is evaluated on the
 cell data (\code{walk_data$q_r}, so it uses cell covariates, not gradient/edge covariates; the intercept drops
 out) and the design of edge i -> j is \code{x_j - x_i}. Because \code{logistic(d)/logistic(-d) = exp(d)}, the chain
-is reversible (when every neighbour relation is symmetric, which is checked) and its limiting
+is reversible (when every neighbor relation is symmetric, which is checked) and its limiting
 (utilization) distribution is
 \deqn{u_i \propto \exp(x_i'b) / \lambda_i .}
 With the bounded residency link \code{q_r = ctmc_model(~ z, link = "logit", U = U)} (L = 0), i.e.
 \verb{lambda_i = U logistic(z_i'a)}, this is \verb{u_i propto exp(x_i'b) (1 + exp(-z_i'a))}: \code{U} is a hard upper
 bound on the rate of leaving any cell (each edge rate is below \code{lambda_i}, so the total leaving rate is below
-\code{U} times the number of neighbours), \code{b} has the usual resource-selection interpretation
+\code{U} times the number of neighbors), \code{b} has the usual resource-selection interpretation
 (\verb{exp(x'b)} when \code{lambda} is constant, e.g. \code{q_r} form \code{~1}), and a positive coefficient in \code{a} means faster
 movement out of (shorter residency in), and hence lower use of, cells with large \code{z}. Compared with
 \code{clip}, which caps rates by a kink, the bound here is smooth. The closed form is used by

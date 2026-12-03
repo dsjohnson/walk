@@ -52,7 +52,7 @@ arma::vec soft_plus(const arma::vec& x, double a){
 
 // Drift transform of the "sde" form. sde_a <= 0 (or not finite): hard plus max(0, x).
 // sde_a > 0: soft plus max(0, x) + log1p(exp(-|a x|))/a. Both satisfy f(x) - f(-x) = x, so the net
-// drift between two neighbouring cells is the same; the soft plus adds f(x) + f(-x) - |x| <= 2 log(2)/a
+// drift between two neighboring cells is the same; the soft plus adds f(x) + f(-x) - |x| <= 2 log(2)/a
 // of symmetric (diffusion-like) rate on each edge pair. Unlike soft_plus(), any a > 0 is allowed.
 // [[Rcpp::export]]
 arma::vec sde_drift(const arma::vec& x, double sde_a){

@@ -62,7 +62,7 @@ Each independent segment (\code{walk_data$times$seg}) is smoothed separately wit
 shared fitted rate matrix, and the results are stacked in the rows of \code{local_state_prob}.
 
 The forward-backward recursions only visit the cells that carry probability (forward pass) or
-likelihood (backward pass) at each step, and their neighbours, so the cost depends on the part
+likelihood (backward pass) at each step, and their neighbors, so the cost depends on the part
 of the raster the animal can reach rather than on the size of the raster. Rows of a segment
 with an impossible observation (zero predictive probability) are returned as zeros, with a
 warning.

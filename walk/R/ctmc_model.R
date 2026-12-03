@@ -25,7 +25,7 @@
 #' `f(x) = max(0, x) + log(1 + exp(-sde_a |x|))/sde_a`, which makes the likelihood smooth in `beta_q_m`.
 #' See Details.
 #' @details
-#' \strong{Soft-plus drift for the SDE form.} With `form = "sde"` the rate from cell i to neighbour j is
+#' \strong{Soft-plus drift for the SDE form.} With `form = "sde"` the rate from cell i to neighbor j is
 #' `q_ij = exp(beta_q_r)/(k h^2) + f(mu_ij)/((k/2) h)`, where `mu_ij` is the linear predictor of the
 #' movement model (the drift along the edge) and `h` the edge length. Both transforms satisfy
 #' `f(x) - f(-x) = x`, so the net drift between two cells, and hence the meaning of `beta_q_m`
@@ -40,18 +40,18 @@
 #' a kink wherever an edge drift changes sign; the exact gradient of \code{\link{fit_ctmc}} handles this,
 #' so the soft plus is mainly useful when optimisation stalls at a kink.
 #'
-#' \strong{The "logistic" form.} With `form = "logistic"` the rate from cell i to neighbour j is
+#' \strong{The "logistic" form.} With `form = "logistic"` the rate from cell i to neighbor j is
 #' `q_ij = lambda_i * logistic((x_j - x_i)'b)`, where `lambda_i` is the residency model (`q_r`, with
 #' coefficients `beta_q_r`) and `x_i'b` is a cell-level potential: the `q_m` formula is evaluated on the
 #' cell data (`walk_data$q_r`, so it uses cell covariates, not gradient/edge covariates; the intercept drops
 #' out) and the design of edge i -> j is `x_j - x_i`. Because `logistic(d)/logistic(-d) = exp(d)`, the chain
-#' is reversible (when every neighbour relation is symmetric, which is checked) and its limiting
+#' is reversible (when every neighbor relation is symmetric, which is checked) and its limiting
 #' (utilization) distribution is
 #' \deqn{u_i \propto \exp(x_i'b) / \lambda_i .}
 #' With the bounded residency link `q_r = ctmc_model(~ z, link = "logit", U = U)` (L = 0), i.e.
 #' `lambda_i = U logistic(z_i'a)`, this is `u_i propto exp(x_i'b) (1 + exp(-z_i'a))`: `U` is a hard upper
 #' bound on the rate of leaving any cell (each edge rate is below `lambda_i`, so the total leaving rate is below
-#' `U` times the number of neighbours), `b` has the usual resource-selection interpretation
+#' `U` times the number of neighbors), `b` has the usual resource-selection interpretation
 #' (`exp(x'b)` when `lambda` is constant, e.g. `q_r` form `~1`), and a positive coefficient in `a` means faster
 #' movement out of (shorter residency in), and hence lower use of, cells with large `z`. Compared with
 #' `clip`, which caps rates by a kink, the bound here is smooth. The closed form is used by

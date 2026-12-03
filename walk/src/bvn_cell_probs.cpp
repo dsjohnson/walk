@@ -144,7 +144,7 @@ struct Geom {
 struct ObsOut {
   std::vector<double> cell, lik;   // kept entries
   bool inad = false;               // all admissible mass ~ 0
-  bool outside = false;            // neighbourhood completely outside raster
+  bool outside = false;            // neighborhood completely outside raster
   bool bad_sigma = false;
   bool failed = false;             // exception (e.g. std::bad_alloc) inside the parallel loop
 };
@@ -190,12 +190,12 @@ static List assemble(std::vector<ObsOut>& res) {
                       _["inad_obs"] = iobs, _["inad_cell"] = icell, _["inad_lik"] = ilik);
 }
 
-// Bivariate normal cell likelihoods on a regular raster (disc neighbourhood)
+// Bivariate normal cell likelihoods on a regular raster (disc neighborhood)
 //
 // For each observation, every raster cell touching a disc of radius
 // `max_err` receives the exact BVN probability mass in that cell. Orthant
 // probabilities are evaluated once per grid vertex and shared between the
-// neighbouring cells (~1 BVN evaluation per cell instead of 4). Cells with
+// neighboring cells (~1 BVN evaluation per cell instead of 4). Cells with
 // `mask == TRUE` get 0, rows are normalised and values below `trunc` are
 // dropped, all inside one parallel pass. Observations with `max_err <= 0`
 // or `NA` get likelihood 1 in the cell containing the location.
