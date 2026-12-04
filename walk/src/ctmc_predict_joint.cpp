@@ -62,9 +62,70 @@ struct WorkspaceP {
   }
 };
 
-double propagate_p_prescaled(WorkspaceP& ws, const arma::uword* Pcp, const arma::uword* Pri,
-                             const double* Pv, double alpha_0, double t, double tol, double drop,
+// Dense gather fast path when prescaled, drop == 0, and most/all of the grid is active
+// (e.g., p > 0): computes vn[j] = sum_k vc[T.ci[k]] * T.v[k] using the transposed operator T
+// (Qb for forward v*P, Qf for backward b*P^T) with zero active-set stamp tracking.
+double propagate_p_dense(WorkspaceP& ws, const QFlat& T, double alpha_0, double t, double tol,
+                         CtlP& ctl, double log_tol_ext) {
+  const arma::uword ns = ws.vc.size();
+  ws.ract.clear();
+  ++ws.stamp_r;
+  double* vc = ws.vc.data();
+  double* vn = ws.vn.data();
+  double* res = ws.res.data();
+  if (t <= 0.0 || alpha_0 <= 0.0) {
+    for (arma::uword i : ws.act) {
+      res[i] = vc[i]; ws.mark_r[i] = ws.stamp_r; ws.ract.push_back(i); vc[i] = 0.0;
+    }
+    ws.act.clear();
+    return 0.0;
+  }
+  const arma::uword* Trp = T.rp.data();
+  const arma::uword* Tci = T.ci.data();
+  const double* Tv = T.v.data();
+  double alpha = alpha_0 * t;
+  int m_lower, m;
+  if (log_tol_ext < 0.0) { m_lower = 0; m = poisson_m_upper(alpha, log_tol_ext); }
+  else poisson_window(alpha, tol, m_lower, m);
+  double la = std::log(alpha);
+
+  for (int n = 0; n <= m; ++n) {
+    if (n >= m_lower) {
+      const double pn = std::exp(n * la - alpha - std::lgamma(n + 1));
+      for (arma::uword i = 0; i < ns; ++i) res[i] += pn * vc[i];
+    }
+    if (n < m) {
+      for (arma::uword j = 0; j < ns; ++j) {
+        double acc = 0.0;
+        for (arma::uword k = Trp[j]; k < Trp[j + 1]; ++k) acc += vc[Tci[k]] * Tv[k];
+        vn[j] = acc;
+      }
+      std::swap(ws.vc, ws.vn);
+      vc = ws.vc.data();
+      vn = ws.vn.data();
+      if ((n & 63) == 63 && ctl.stop()) break;
+    }
+  }
+  std::fill(ws.vc.begin(), ws.vc.end(), 0.0);
+  std::fill(ws.vn.begin(), ws.vn.end(), 0.0);
+  ws.act.clear();
+  unsigned int* mr = ws.mark_r.data();
+  const unsigned int str = ws.stamp_r;
+  for (arma::uword i = 0; i < ns; ++i) {
+    if (res[i] > 0.0) { mr[i] = str; ws.ract.push_back(i); }
+  }
+  return 0.0;
+}
+
+double propagate_p_prescaled(WorkspaceP& ws, const QFlat& Q, const QFlat& Qt,
+                             double alpha_0, double t, double tol, double drop,
                              CtlP& ctl, double log_tol_ext) {
+  if (drop == 0.0 && ws.act.size() * 2 >= ws.vc.size()) {
+    return propagate_p_dense(ws, Qt, alpha_0, t, tol, ctl, log_tol_ext);
+  }
+  const arma::uword* Pcp = Q.rp.data();
+  const arma::uword* Pri = Q.ci.data();
+  const double* Pv = Q.v.data();
   double dropped = 0.0;
   ws.ract.clear();
   ++ws.stamp_r;
@@ -126,12 +187,12 @@ double propagate_p_prescaled(WorkspaceP& ws, const arma::uword* Pcp, const arma:
 // x (values ws.vc on index list ws.act) -> x * exp(M t) via step-adaptive uniformization
 // with M = Q (forward) or Q^T (backward) stored in QFlat + qdiag[i] = |Q_ii|.
 // Result in ws.res on ws.ract; ws.vc/ws.act are cleared. On rate violation sets alpha_req > 0.
-double propagate_p(WorkspaceP& ws, const QFlat& Q, const double* qdiag,
+double propagate_p(WorkspaceP& ws, const QFlat& Q, const QFlat& Qt, const double* qdiag,
                    double alpha_step, double alpha_0, double t, double tol, double drop, CtlP& ctl,
                    double log_tol_ext, double& alpha_req, bool prescaled) {
   alpha_req = 0.0;
   if (prescaled) {
-    return propagate_p_prescaled(ws, Q.rp.data(), Q.ci.data(), Q.v.data(), alpha_0, t, tol, drop, ctl, log_tol_ext);
+    return propagate_p_prescaled(ws, Q, Qt, alpha_0, t, tol, drop, ctl, log_tol_ext);
   }
   double dropped = 0.0;
   ws.ract.clear();
@@ -323,7 +384,7 @@ void segment_smooth(arma::uword i0, arma::uword i1, const arma::uword* Lcp, cons
       ws.act.clear();
       for (std::size_t q = F.ptr[k - 1]; q < F.ptr[k]; ++q) { arma::uword j = F.idx[q]; ws.vc[j] = F.val[q]; ws.act.push_back(j); }
       double alpha_req = 0.0;
-      const double dropped = propagate_p(ws, Qf, qdiag, alpha_step, alpha_0, dt(i), tol, dcur, ctl, ltol, alpha_req, prescaled);
+      const double dropped = propagate_p(ws, Qf, Qb, qdiag, alpha_step, alpha_0, dt(i), tol, dcur, ctl, ltol, alpha_req, prescaled);
       if (alpha_req > 0.0 && !*ctl.abort) {
         double next_a = std::max(2.0 * alpha_step, 1.5 * alpha_req);
         alpha_step = (next_a < 0.85 * alpha_0) ? next_a : alpha_0;
@@ -404,7 +465,7 @@ void segment_smooth(arma::uword i0, arma::uword i1, const arma::uword* Lcp, cons
     // beta_{k-1} = exp(Q dt) b / scale_k  (row form: b exp(Q^T dt))
     if (prescaled) {
       double alpha_req = 0.0;
-      propagate_p(ws, Qb, qdiag, alpha_0, alpha_0, dt(i), tol, 0.0, ctl, ltol_step[k], alpha_req, true);
+      propagate_p(ws, Qb, Qf, qdiag, alpha_0, alpha_0, dt(i), tol, 0.0, ctl, ltol_step[k], alpha_req, true);
     } else {
       ws.sav_i.assign(ws.act.begin(), ws.act.end());
       ws.sav_v.clear();
@@ -417,7 +478,7 @@ void segment_smooth(arma::uword i0, arma::uword i1, const arma::uword* Lcp, cons
       alpha_b = (alpha_b > 0.0 && alpha_b < 0.85 * alpha_0) ? alpha_b : alpha_0;
       for (;;) {
         double alpha_req = 0.0;
-        propagate_p(ws, Qb, qdiag, alpha_b, alpha_0, dt(i), tol, 0.0, ctl, ltol_step[k], alpha_req, false);
+        propagate_p(ws, Qb, Qf, qdiag, alpha_b, alpha_0, dt(i), tol, 0.0, ctl, ltol_step[k], alpha_req, false);
         if (alpha_req > 0.0 && !*ctl.abort) {
           ws.act.assign(ws.sav_i.begin(), ws.sav_i.end());
           for (std::size_t q = 0; q < ws.sav_i.size(); ++q) ws.vc[ws.sav_i[q]] = ws.sav_v[q];

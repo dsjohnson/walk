@@ -82,7 +82,7 @@ CFG <- list(
   nrep        = 3,                    # repeats per timing (median reported)
   rel_tol     = 1e-8,                 # -2ll agreement tolerance (relative)
   L_tol       = 1e-10,                # L agreement tolerance (absolute)
-  pred_tol    = 1e-6,                 # predict_ctmc agreement tolerance (absolute)
+  pred_tol    = 1e-5,                 # predict_ctmc master-vs-devel tolerance (master has ~3e-6 tail error at eq_prec = 1e-8)
   ud_tol      = 1e-10,                # get_lim_ud agreement tolerance (absolute)
   p_outlier   = 0.05,                 # outlier probability p > 0 for outlier-mixture checks
   fit_one     = TRUE                  # full fit of animal 1 on the coarsest grid (p = 0 and p > 0)

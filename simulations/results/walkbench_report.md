@@ -1,11 +1,11 @@
 # walk master vs devel: benchmark report
 
-Generated 2026-12-03 15:19 by `bench_walk_master_vs_devel.R`. Run time 33.5 min.
+Generated 2026-12-04 09:17 by `bench_walk_master_vs_devel.R`. Run time 30.1 min.
 
 ## Setup
 
 - **master:** https://github.com/dsjohnson/walk.git @ `master` (360af40).
-- **devel:** https://github.com/dsjohnson/walk.git @ devel (651f1c2).
+- **devel:** https://github.com/dsjohnson/walk.git @ devel (99ed8a5).
 - **Versions loaded:** walk 0.0.1.9005 (master) and 0.0.2.9002 (devel; OpenMP TRUE). Each ran in its own R process.
 - **Simulated data:** langevinSSM 0.0.4, `simLangevin` (underdamped, beta = (-4, 6, 5, -0.1), sigma = 5, gamma = 0.5) on `exampleCovs`.
   - 4 animals, 1200 fixes, subsampled to irregular times (median dt 0.070).
@@ -25,30 +25,30 @@ Generated 2026-12-03 15:19 by `bench_walk_master_vs_devel.R`. Run time 33.5 min.
   - grid2: 42700 vs 42700 non-zeros, 0/0 cells only in one version, max abs diff 9.97e-16.
   - grid1: 138587 vs 138587 non-zeros, 0/0 cells only in one version, max abs diff 3.04e-15.
 - **−2ll, master vs devel (`buffer` L, and the devel likelihood on master's own L), rel tol 1e-08: PASS.**
-  - Max relative difference 9.44e-10 over 36 comparisons.
+  - Max relative difference 5.37e-09 over 36 comparisons.
 - **Joint call vs sum of per-animal values (devel):** max abs diff 0.
 - **−2ll with `p = 0.05` (p2), master vs devel (incl. `ctmc_n2ll_grad`), rel tol 1e-08: PASS.**
-  - Max relative difference 9.31e-10 over 18 comparisons (joint vs per-animal max abs diff 0).
-- **`predict_ctmc` (p2), master vs devel (abs tol 1e-06) and joint vs per-animal (abs tol 1e-10): PASS.**
-  - grid4, master vs devel (per animal): max abs diff 1.31e-08 (max row-sum err 3.33e-16).
-  - grid4, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 3.33e-16).
-  - grid4, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 3.33e-16).
-  - grid2, master vs devel (per animal): max abs diff 3.03e-08 (max row-sum err 4.44e-16).
+  - Max relative difference 6.2e-09 over 18 comparisons (joint vs per-animal max abs diff 0).
+- **`predict_ctmc` (p2), master vs devel (abs tol 1e-05) and joint vs per-animal (abs tol 1e-10): PASS.**
+  - grid4, master vs devel (per animal): max abs diff 4.36e-08 (max row-sum err 2.22e-16).
+  - grid4, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 2.22e-16).
+  - grid4, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 2.22e-16).
+  - grid2, master vs devel (per animal): max abs diff 2.53e-06 (max row-sum err 4.44e-16).
   - grid2, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 4.44e-16).
   - grid2, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 4.44e-16).
-  - grid1, master vs devel (per animal): max abs diff 4.73e-07 (max row-sum err 6.66e-16).
-  - grid1, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 6.66e-16).
-  - grid1, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 6.66e-16).
-- **`predict_ctmc` with `p = 0.05` (p2), master vs devel (abs tol 1e-06) and joint vs per-animal (abs tol 1e-10): PASS.**
-  - grid4, master vs devel (per animal): max abs diff 1.89e-08 (max row-sum err 3.33e-16).
+  - grid1, master vs devel (per animal): max abs diff 3.89e-06 (max row-sum err 7.77e-16).
+  - grid1, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 7.77e-16).
+  - grid1, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 7.77e-16).
+- **`predict_ctmc` with `p = 0.05` (p2), master vs devel (abs tol 1e-05) and joint vs per-animal (abs tol 1e-10): PASS.**
+  - grid4, master vs devel (per animal): max abs diff 4.79e-08 (max row-sum err 3.33e-16).
   - grid4, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 3.33e-16).
   - grid4, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 3.33e-16).
-  - grid2, master vs devel (per animal): max abs diff 3.28e-08 (max row-sum err 4.44e-16).
-  - grid2, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 4.44e-16).
-  - grid2, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 4.44e-16).
-  - grid1, master vs devel (per animal): max abs diff 4.73e-07 (max row-sum err 6.66e-16).
-  - grid1, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 6.66e-16).
-  - grid1, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 6.66e-16).
+  - grid2, master vs devel (per animal): max abs diff 3.1e-06 (max row-sum err 5.55e-16).
+  - grid2, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 5.55e-16).
+  - grid2, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 5.55e-16).
+  - grid1, master vs devel (per animal): max abs diff 2.86e-06 (max row-sum err 7.77e-16).
+  - grid1, devel joint (1 thr) vs per animal: max abs diff 0 (max row-sum err 7.77e-16).
+  - grid1, devel joint (2 thr) vs per animal: max abs diff 0 (max row-sum err 7.77e-16).
 - **`get_lim_ud` (p2), abs tol 1e-10: PASS.**
   - grid4, master vs devel (mult, lu): max abs diff 0.
   - grid4, devel logistic (closed vs lu): max abs diff 3.98e-18.
@@ -57,10 +57,10 @@ Generated 2026-12-03 15:19 by `bench_walk_master_vs_devel.R`. Run time 33.5 min.
   - grid1, master vs devel (mult, lu): max abs diff 0.
   - grid1, devel logistic (closed vs lu): max abs diff 6.41e-18.
 - **Full fit of animal 1 (`p = 0`)** (10,000 cells, nlminb, same start):
-  - −2ll: master 817.4255665, devel 817.4255665 (difference 1.82e-12).
+  - −2ll: master 817.4255665, devel 817.4255665 (difference -6.19e-08).
   - Max abs parameter difference 3.59e-07; convergence codes 0/0.
 - **Full fit of animal 1 (`p = TRUE`, start `p = 0.05`)** (10,000 cells, nlminb, same start):
-  - −2ll: master 817.4255666, devel 817.4255666 (difference 1.72e-09).
+  - −2ll: master 817.4255666, devel 817.4255666 (difference -6.14e-08).
   - Max abs parameter difference 0.0166; convergence codes 0/0.
 - **`disc` vs `buffer` (not expected to be identical):**
   - Extra cells in `disc` that the polygonised buffer misses (`proc_Langevin`): 10,000 cells: 18; 40,000 cells: 62; 160,000 cells: 280.
@@ -74,60 +74,60 @@ Speed-up = master time / devel time (or LU time / closed-form time for `form = "
 
 | cells | master | buffer, per animal, 1 thr | buffer, one call, 2 thr | disc, per animal, 1 thr | disc, one call, 2 thr |
 |---|---|---|---|---|---|
-| 10,000 | 2.34 s | 0.124 s (19×) | 0.102 s (23×) | 0.017 s (135×) | 0.007 s (321×) |
-| 40,000 | 7.10 s | 0.231 s (31×) | 0.196 s (36×) | 0.028 s (252×) | 0.013 s (563×) |
-| 160,000 | 25.78 s | 0.600 s (43×) | 0.525 s (49×) | 0.062 s (415×) | 0.031 s (823×) |
+| 10,000 | 2.31 s | 0.117 s (20×) | 0.103 s (22×) | 0.017 s (136×) | 0.007 s (327×) |
+| 40,000 | 6.96 s | 0.217 s (32×) | 0.190 s (37×) | 0.027 s (256×) | 0.013 s (544×) |
+| 160,000 | 24.61 s | 0.575 s (43×) | 0.541 s (45×) | 0.059 s (419×) | 0.030 s (815×) |
 
 ### `proc_telem`
 
 | cells | master | buffer, per animal, 1 thr | buffer, list call, 2 thr | disc, per animal, 1 thr | disc, list call, 2 thr |
 |---|---|---|---|---|---|
-| 10,000 | 2.37 s | 0.176 s (13×) | 0.153 s (16×) | 0.024 s (97×) | 0.011 s (221×) |
-| 40,000 | 7.35 s | 0.274 s (27×) | 0.251 s (29×) | 0.035 s (209×) | 0.017 s (432×) |
-| 160,000 | 25.95 s | 0.661 s (39×) | 0.578 s (45×) | 0.068 s (380×) | 0.035 s (748×) |
+| 10,000 | 2.30 s | 0.175 s (13×) | 0.150 s (15×) | 0.024 s (96×) | 0.010 s (222×) |
+| 40,000 | 6.99 s | 0.276 s (25×) | 0.249 s (28×) | 0.035 s (200×) | 0.016 s (437×) |
+| 160,000 | 24.88 s | 0.625 s (40×) | 0.533 s (47×) | 0.066 s (375×) | 0.033 s (744×) |
 
 ### −2 log-likelihood (one evaluation; range over parameter vectors)
 
 | cells | master | per animal, master's L | per animal, buffer | joint, 1 thr | joint, 2 thr |
 |---|---|---|---|---|---|
-| 10,000 | 0.69–1.00 s | 0.031–0.045 s (23×) | 0.030–0.045 s (22–23×) | 0.011–0.024 s (41–66×) | 0.009–0.016 s (61–80×) |
-| 40,000 | 2.23–3.61 s | 0.126–0.220 s (16–19×) | 0.125–0.224 s (16–19×) | 0.041–0.128 s (28–56×) | 0.037–0.085 s (42–64×) |
-| 160,000 | 9.53–19.94 s | 0.545–2.873 s (7–19×) | 0.541–2.803 s (7–19×) | 0.166–2.448 s (8–57×) | 0.149–1.402 s (14–66×) |
+| 10,000 | 0.58–0.86 s | 0.029–0.043 s (20–22×) | 0.028–0.043 s (20–22×) | 0.010–0.024 s (35–59×) | 0.008–0.016 s (55–74×) |
+| 40,000 | 2.35–3.72 s | 0.116–0.196 s (19–20×) | 0.118–0.196 s (19–20×) | 0.037–0.118 s (31–63×) | 0.033–0.076 s (49–71×) |
+| 160,000 | 8.88–16.33 s | 0.505–2.348 s (7–19×) | 0.502–2.397 s (7–19×) | 0.163–2.059 s (8–57×) | 0.140–1.097 s (15–67×) |
 
 ### −2 log-likelihood with `p = 0.05` (p2, one evaluation, all animals)
 
 | cells | master | per animal, master's L | joint, 1 thr | joint, 2 thr | grad, 2 thr |
 |---|---|---|---|---|---|
-| 10,000 | 0.74 s | 0.178 s (4.2×) | 0.156 s (4.8×) | 0.116 s (6.4×) | 0.101 s (7.3×) |
-| 40,000 | 2.46 s | 1.051 s (2.3×) | 0.927 s (2.7×) | 0.595 s (4.1×) | 0.709 s (3.5×) |
-| 160,000 | 11.49 s | 8.506 s (1.4×) | 8.531 s (1.3×) | 5.478 s (2.1×) | 8.002 s (1.4×) |
+| 10,000 | 0.63 s | 0.170 s (3.7×) | 0.153 s (4.1×) | 0.107 s (5.9×) | 0.094 s (6.7×) |
+| 40,000 | 2.21 s | 1.026 s (2.2×) | 0.911 s (2.4×) | 0.568 s (3.9×) | 0.716 s (3.1×) |
+| 160,000 | 9.63 s | 7.828 s (1.2×) | 7.505 s (1.3×) | 4.396 s (2.2×) | 6.874 s (1.4×) |
 
 ### `predict_ctmc` (p2, all animals)
 
 | cells | master | per animal, 1 thr | joint, 1 thr | joint, 2 thr |
 |---|---|---|---|---|
-| 10,000 | 1.70 s | 0.041 s (41×) | 0.019 s (91×) | 0.015 s (111×) |
-| 40,000 | 6.13 s | 0.164 s (37×) | 0.066 s (92×) | 0.052 s (117×) |
-| 160,000 | 29.14 s | 0.731 s (40×) | 0.319 s (91×) | 0.229 s (127×) |
+| 10,000 | 1.60 s | 0.040 s (40×) | 0.019 s (86×) | 0.014 s (111×) |
+| 40,000 | 5.84 s | 0.144 s (40×) | 0.060 s (97×) | 0.047 s (125×) |
+| 160,000 | 28.06 s | 0.614 s (46×) | 0.250 s (112×) | 0.189 s (148×) |
 
 ### `predict_ctmc` with `p = 0.05` (p2, all animals)
 
 | cells | master | per animal, 1 thr | joint, 1 thr | joint, 2 thr |
 |---|---|---|---|---|
-| 10,000 | 1.71 s | 1.290 s (1.3×) | 1.246 s (1.4×) | 0.676 s (2.5×) |
-| 40,000 | 5.98 s | 6.494 s (0.9×) | 6.540 s (0.9×) | 4.392 s (1.4×) |
-| 160,000 | 29.73 s | 32.729 s (0.9×) | 35.122 s (0.8×) | 19.247 s (1.5×) |
+| 10,000 | 1.47 s | 1.203 s (1.2×) | 1.182 s (1.2×) | 0.625 s (2.3×) |
+| 40,000 | 6.57 s | 6.003 s (1.1×) | 5.883 s (1.1×) | 3.017 s (2.2×) |
+| 160,000 | 25.83 s | 29.784 s (0.9×) | 29.321 s (0.9×) | 16.481 s (1.6×) |
 
 ### `get_lim_ud` (p2)
 
 | cells | master (mult, lu) | devel (mult, lu) | devel (logistic, lu) | devel (logistic, closed) |
 |---|---|---|---|---|
-| 10,000 | 0.0620 s | 0.0520 s (1.2×) | 0.0495 s | 0.0005 s (102.3×) |
-| 40,000 | 0.3806 s | 0.3645 s (1.0×) | 0.3733 s | 0.0014 s (269.6×) |
-| 160,000 | 2.6976 s | 2.8293 s (1.0×) | 2.8639 s | 0.0048 s (590.6×) |
+| 10,000 | 0.0539 s | 0.0487 s (1.1×) | 0.0514 s | 0.0005 s (111.8×) |
+| 40,000 | 0.3577 s | 0.3564 s (1.0×) | 0.3532 s | 0.0013 s (273.2×) |
+| 160,000 | 2.6305 s | 2.6197 s (1.0×) | 2.6179 s | 0.0047 s (559.2×) |
 
-**Full fit, animal 1 (`p = 0`):** master 17.6 s → devel 0.18 s (96×).
-**Full fit, animal 1 (`p = TRUE`):** master 76.1 s → devel 1.50 s (50.7×).
+**Full fit, animal 1 (`p = 0`):** master 15.7 s → devel 0.18 s (87×).
+**Full fit, animal 1 (`p = TRUE`):** master 62.3 s → devel 1.38 s (45.2×).
 
 ## Notes
 

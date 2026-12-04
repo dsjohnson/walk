@@ -96,10 +96,70 @@ struct Ckpt {
 // ctl.stop() (user interrupt) makes the series stop early; the result is then discarded.
 // log_tol_ext < 0: extended series (see kTruncRelTol): all terms from n = 0 up to
 // poisson_m_upper(alpha, log_tol_ext).
+// Dense gather fast path when prescaled (p > 0 & prune == 0), drop == 0, and most/all cells
+// are active: computes vn[j] = sum_k vc[Pt.ci[k]] * Pt.v[k] with zero stamp tracking.
+double propagate_dense(Workspace& ws, const QFlat& Pt, double alpha_0, double t, double tol,
+                       Ctl& ctl, double log_tol_ext) {
+  const arma::uword ns = ws.vc.size();
+  ws.ract.clear();
+  ++ws.stamp_r;
+  double* vc = ws.vc.data();
+  double* vn = ws.vn.data();
+  double* res = ws.res.data();
+  if (t <= 0.0 || alpha_0 <= 0.0) {
+    for (arma::uword i : ws.act) {
+      res[i] = vc[i]; ws.mark_r[i] = ws.stamp_r; ws.ract.push_back(i); vc[i] = 0.0;
+    }
+    ws.act.clear();
+    return 0.0;
+  }
+  const arma::uword* Trp = Pt.rp.data();
+  const arma::uword* Tci = Pt.ci.data();
+  const double* Tv = Pt.v.data();
+  double alpha = alpha_0 * t;
+  int m_lower, m;
+  if (log_tol_ext < 0.0) { m_lower = 0; m = poisson_m_upper(alpha, log_tol_ext); }
+  else poisson_window(alpha, tol, m_lower, m);
+  double la = std::log(alpha);
+
+  for (int n = 0; n <= m; ++n) {
+    if (n >= m_lower) {
+      const double pn = std::exp(n * la - alpha - std::lgamma(n + 1));
+      for (arma::uword i = 0; i < ns; ++i) res[i] += pn * vc[i];
+    }
+    if (n < m) {
+      for (arma::uword j = 0; j < ns; ++j) {
+        double acc = 0.0;
+        for (arma::uword k = Trp[j]; k < Trp[j + 1]; ++k) acc += vc[Tci[k]] * Tv[k];
+        vn[j] = acc;
+      }
+      std::swap(ws.vc, ws.vn);
+      vc = ws.vc.data();
+      vn = ws.vn.data();
+      if ((n & 63) == 63 && ctl.stop()) break;
+    }
+  }
+  std::fill(ws.vc.begin(), ws.vc.end(), 0.0);
+  std::fill(ws.vn.begin(), ws.vn.end(), 0.0);
+  ws.act.clear();
+  unsigned int* mr = ws.mark_r.data();
+  const unsigned int str = ws.stamp_r;
+  for (arma::uword i = 0; i < ns; ++i) {
+    if (res[i] > 0.0) { mr[i] = str; ws.ract.push_back(i); }
+  }
+  return 0.0;
+}
+
 // Fast path for fixed global rate (p > 0 & prune == 0): P = I + Q / alpha_0 pre-scaled in Q.
-double propagate_prescaled(Workspace& ws, const arma::uword* Pcp, const arma::uword* Pri,
-                           const double* Pv, double alpha_0, double t, double tol, double drop,
+double propagate_prescaled(Workspace& ws, const QFlat& Q, const QFlat* Qb,
+                           double alpha_0, double t, double tol, double drop,
                            Ctl& ctl, double log_tol_ext) {
+  if (drop == 0.0 && Qb != nullptr && ws.act.size() * 2 >= ws.vc.size()) {
+    return propagate_dense(ws, *Qb, alpha_0, t, tol, ctl, log_tol_ext);
+  }
+  const arma::uword* Pcp = Q.rp.data();
+  const arma::uword* Pri = Q.ci.data();
+  const double* Pv = Q.v.data();
   double dropped = 0.0;
   ws.ract.clear();
   ++ws.stamp_r;
@@ -175,12 +235,12 @@ double propagate_prescaled(Workspace& ws, const arma::uword* Pcp, const arma::uw
 // Uses local rate alpha_step (P = I + Q / alpha_step). If any surviving active cell
 // has qdiag[j] > alpha_step, aborts early, clears ws.vc/ws.res, and sets alpha_req
 // to the max violated rate so the caller can bump alpha_step and retry.
-double propagate(Workspace& ws, const QFlat& Q, const double* qdiag,
+double propagate(Workspace& ws, const QFlat& Q, const QFlat* Qb, const double* qdiag,
                double alpha_step, double alpha_0, double t, double tol, double drop,
                Ctl& ctl, double log_tol_ext, double& alpha_req, bool prescaled) {
   alpha_req = 0.0;
   if (prescaled) {
-    return propagate_prescaled(ws, Q.rp.data(), Q.ci.data(), Q.v.data(), alpha_0, t, tol, drop, ctl, log_tol_ext);
+    return propagate_prescaled(ws, Q, Qb, alpha_0, t, tol, drop, ctl, log_tol_ext);
   }
   double dropped = 0.0;
   ws.ract.clear();
@@ -287,9 +347,9 @@ double propagate(Workspace& ws, const QFlat& Q, const double* qdiag,
 double segment_n2ll(arma::uword i0, arma::uword i1, const arma::uword* Lcp,
                     const arma::uword* Lri, const double* Lv,
                     const arma::vec& dt, const arma::rowvec& delta, double p,
-                    arma::uword ns, const QFlat& Q, const double* qdiag, double alpha_0,
-                    bool prescaled, double tol, double prune, double drop, Ctl& ctl,
-                    std::vector<int>& zobs, Workspace& ws) {
+                    arma::uword ns, const QFlat& Q, const QFlat* Qb, const double* qdiag,
+                    double alpha_0, bool prescaled, double tol, double prune, double drop,
+                    Ctl& ctl, std::vector<int>& zobs, Workspace& ws) {
   double ll = 0.0;
   bool full = (p > 0.0);  // outlier mixture => support is everything we reach
 
@@ -349,7 +409,7 @@ double segment_n2ll(arma::uword i0, arma::uword i1, const arma::uword* Lcp,
     double u = 0.0;
     for (;;) {
     double alpha_req = 0.0;
-    const double dropped = propagate(ws, Q, qdiag, alpha_step, alpha_0, dt(i), tol, dcur, ctl, ltol, alpha_req, prescaled);   // -> ws.res on ws.ract
+    const double dropped = propagate(ws, Q, Qb, qdiag, alpha_step, alpha_0, dt(i), tol, dcur, ctl, ltol, alpha_req, prescaled);   // -> ws.res on ws.ract
     if (alpha_req > 0.0 && !*ctl.abort) {
       ws.act.assign(ws.sav_i.begin(), ws.sav_i.end());
       for (std::size_t q = 0; q < ws.sav_i.size(); ++q) ws.vc[ws.sav_i[q]] = ws.sav_v[q];
@@ -491,8 +551,8 @@ Rcpp::List ctmc_n2ll_joint_arma(
                            link_m, a_m, form, k, norm, clip, sde_a);
   const bool prescaled = (p > 0.0 && prune == 0.0);
   std::vector<double> qdiag;
-  QFlat Qf;
-  double alpha_0 = build_QFlat(Q, qdiag, &Qf, nullptr, prescaled);
+  QFlat Qf, Qb;
+  double alpha_0 = build_QFlat(Q, qdiag, &Qf, prescaled ? &Qb : nullptr, prescaled);
   arma::sp_mat Lc(L);
   Lc.sync();
 
@@ -559,7 +619,8 @@ Rcpp::List ctmc_n2ll_joint_arma(
       arma::uword i0 = seg_start(s), i1 = (s + 1 < S) ? seg_start(s + 1) : N;
       if (abort) break;
       try {
-        out(s) = segment_n2ll(i0, i1, Lcp, Lri, Lv, dt, delta, p, ns, Qf, qdiag.data(),
+        out(s) = segment_n2ll(i0, i1, Lcp, Lri, Lv, dt, delta, p, ns, Qf,
+                              prescaled ? &Qb : nullptr, qdiag.data(),
                               alpha_0, prescaled, eq_prec, prune, drop, ctl, zo[s], wss[tid]);
       } catch (...) {
 #ifdef _OPENMP

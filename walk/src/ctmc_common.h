@@ -61,15 +61,15 @@ inline int poisson_m_upper(double alpha, double log_tol) {
   }
 }
 
-// The truncated series misses at most 2 * tol of probability mass, which can change an
-// observation's predictive probability u by at most 2 * tol * max_j L_ij. If that exceeds
-// kTruncRelTol * u (an observation far in the tail of the prediction, e.g. a fast displacement,
-// for which the omitted terms are the ones that reach it), the step is recomputed with all terms
-// from n = 0 and a tail bound of kTruncRelTol * u / (20 max_j L_ij), so a far observation never
-// gets probability exactly 0 (or a badly underestimated one) just because the series was cut
-// short. Ordinary observations (u >= 2 tol max L / kTruncRelTol, i.e. 2e-4 max L with the default
-// eq_prec = 1e-8) are not affected; at the switch, -2 log L can change by at most 2 kTruncRelTol.
-const double kTruncRelTol = 1e-4;
+// The truncated series misses at most 2 * tol (4 * tol with step-adaptive coupling) of probability
+// mass, which can change an observation's predictive probability u by at most trunc_fac * tol * max_j L_ij.
+// If that exceeds kTruncRelTol * u (an observation in the tail of the prediction, e.g. a fast
+// displacement, for which the omitted terms are the ones that reach it), the step is recomputed with
+// all terms from n = 0 and a tail bound of kTruncRelTol * u / (10 * trunc_fac * max_j L_ij), so tail
+// observations never get probability 0 or a badly underestimated value just because the series was
+// cut short. Ordinary observations (u >= trunc_fac * tol * max L / kTruncRelTol) are not affected;
+// at the switch, -2 log L can change by at most 2 * kTruncRelTol.
+const double kTruncRelTol = 1e-6;
 const double kTruncMinLogTol = -690.0;   // ~ log(1e-300): give up beyond this (u underflows anyway)
 
 // Validate 0-based segment starts: seg_start[0] == 0, strictly increasing, < N.
