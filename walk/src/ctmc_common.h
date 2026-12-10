@@ -58,6 +58,12 @@ inline void poisson_window(double alpha, double tol, int& m_lower, int& m) {
       p_cur = p_prev;
     }
   }
+
+  // One extra term on each side (same as ctmcCore >= 0.1.1). The loops above stop at the first
+  // index whose tail BOUND meets tw, so the actual missed mass is often close to tw. 
+  // The cost is two more terms per step.
+  ++m;
+  if (m_lower > 0) --m_lower;
 }
 
 // Poisson weight p_n for the propagation loops, computed incrementally
