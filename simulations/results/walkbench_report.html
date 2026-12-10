@@ -354,17 +354,17 @@ display: none;
 
 <div id="walk-master-vs-devel-benchmark-report" class="section level1">
 <h1>walk master vs devel: benchmark report</h1>
-<p>Generated 2026-12-09 18:07 by
-<code>bench_walk_master_vs_devel.R</code>. Run time 35.3 min.</p>
+<p>Generated 2026-12-10 13:49 by
+<code>bench_walk_master_vs_devel.R</code>. Run time 28.7 min.</p>
 <div id="setup" class="section level2">
 <h2>Setup</h2>
 <ul>
 <li><strong>master:</strong> <a href="https://github.com/dsjohnson/walk.git" class="uri">https://github.com/dsjohnson/walk.git</a> @
 <code>master</code> (360af40).</li>
 <li><strong>devel:</strong> <a href="https://github.com/dsjohnson/walk.git" class="uri">https://github.com/dsjohnson/walk.git</a> @ devel
-(4612c3b).</li>
+(b86aa17).</li>
 <li><strong>Versions loaded:</strong> walk 0.0.1.9005 (master) and
-0.0.2.9002 (devel; OpenMP TRUE). Each ran in its own R process.</li>
+0.0.2.9003 (devel; OpenMP TRUE). Each ran in its own R process.</li>
 <li><strong>Simulated data:</strong> langevinSSM 0.0.4,
 <code>simLangevin</code> (underdamped, beta = (-4, 6, 5, -0.1), sigma =
 5, gamma = 0.5) on <code>exampleCovs</code>.
@@ -422,11 +422,11 @@ per-animal max abs diff 0).</li>
 1e-05) and joint vs per-animal (abs tol 1e-10): PASS.</strong>
 <ul>
 <li>grid4, master vs devel (per animal): max abs diff 6.41e-08 (max
-row-sum err 4.44e-16).</li>
+row-sum err 3.33e-16).</li>
 <li>grid4, devel joint (1 thr) vs per animal: max abs diff 0 (max
-row-sum err 4.44e-16).</li>
+row-sum err 3.33e-16).</li>
 <li>grid4, devel joint (2 thr) vs per animal: max abs diff 0 (max
-row-sum err 4.44e-16).</li>
+row-sum err 3.33e-16).</li>
 <li>grid2, master vs devel (per animal): max abs diff 2.22e-06 (max
 row-sum err 4.44e-16).</li>
 <li>grid2, devel joint (1 thr) vs per animal: max abs diff 0 (max
@@ -445,11 +445,11 @@ master vs devel (abs tol 1e-05) and joint vs per-animal (abs tol 1e-10):
 PASS.</strong>
 <ul>
 <li>grid4, master vs devel (per animal): max abs diff 5.74e-08 (max
-row-sum err 3.33e-16).</li>
+row-sum err 2.22e-16).</li>
 <li>grid4, devel joint (1 thr) vs per animal: max abs diff 0 (max
-row-sum err 3.33e-16).</li>
+row-sum err 2.22e-16).</li>
 <li>grid4, devel joint (2 thr) vs per animal: max abs diff 0 (max
-row-sum err 3.33e-16).</li>
+row-sum err 2.22e-16).</li>
 <li>grid2, master vs devel (per animal): max abs diff 3e-06 (max row-sum
 err 4.44e-16).</li>
 <li>grid2, devel joint (1 thr) vs per animal: max abs diff 0 (max
@@ -457,20 +457,20 @@ row-sum err 4.44e-16).</li>
 <li>grid2, devel joint (2 thr) vs per animal: max abs diff 0 (max
 row-sum err 4.44e-16).</li>
 <li>grid1, master vs devel (per animal): max abs diff 2.94e-06 (max
-row-sum err 6.66e-16).</li>
+row-sum err 8.88e-16).</li>
 <li>grid1, devel joint (1 thr) vs per animal: max abs diff 0 (max
-row-sum err 6.66e-16).</li>
+row-sum err 8.88e-16).</li>
 <li>grid1, devel joint (2 thr) vs per animal: max abs diff 0 (max
-row-sum err 6.66e-16).</li>
+row-sum err 8.88e-16).</li>
 </ul></li>
 <li><strong><code>get_lim_ud</code> (p2), abs tol 1e-10: PASS.</strong>
 <ul>
-<li>grid4, master vs devel (mult, lu): max abs diff 0.</li>
-<li>grid4, devel logistic (closed vs lu): max abs diff 3.98e-18.</li>
-<li>grid2, master vs devel (mult, lu): max abs diff 0.</li>
-<li>grid2, devel logistic (closed vs lu): max abs diff 3.62e-18.</li>
-<li>grid1, master vs devel (mult, lu): max abs diff 0.</li>
-<li>grid1, devel logistic (closed vs lu): max abs diff 6.41e-18.</li>
+<li>grid4, master vs devel (mult, lu): max abs diff 2.39e-17.</li>
+<li>grid4, devel logistic (closed vs lu): max abs diff 8.81e-18.</li>
+<li>grid2, master vs devel (mult, lu): max abs diff 1.09e-17.</li>
+<li>grid2, devel logistic (closed vs lu): max abs diff 3.63e-18.</li>
+<li>grid1, master vs devel (mult, lu): max abs diff 5.32e-17.</li>
+<li>grid1, devel logistic (closed vs lu): max abs diff 2.45e-18.</li>
 </ul></li>
 <li><strong>Full fit of animal 1 (<code>p = 0</code>)</strong> (10,000
 cells, nlminb, same start):
@@ -525,27 +525,27 @@ track times are for all animals together.</p>
 <tbody>
 <tr class="odd">
 <td>10,000</td>
-<td>2.53 s</td>
-<td>0.124 s (20×)</td>
-<td>0.114 s (22×)</td>
-<td>0.017 s (147×)</td>
-<td>0.007 s (338×)</td>
+<td>2.30 s</td>
+<td>0.124 s (19×)</td>
+<td>0.105 s (22×)</td>
+<td>0.018 s (130×)</td>
+<td>0.007 s (315×)</td>
 </tr>
 <tr class="even">
 <td>40,000</td>
-<td>7.92 s</td>
-<td>0.231 s (34×)</td>
-<td>0.209 s (38×)</td>
-<td>0.030 s (260×)</td>
-<td>0.013 s (606×)</td>
+<td>7.10 s</td>
+<td>0.223 s (32×)</td>
+<td>0.207 s (34×)</td>
+<td>0.028 s (255×)</td>
+<td>0.013 s (553×)</td>
 </tr>
 <tr class="odd">
 <td>160,000</td>
-<td>28.39 s</td>
-<td>0.644 s (44×)</td>
-<td>0.534 s (53×)</td>
-<td>0.065 s (439×)</td>
-<td>0.032 s (893×)</td>
+<td>24.66 s</td>
+<td>0.609 s (41×)</td>
+<td>0.531 s (46×)</td>
+<td>0.061 s (406×)</td>
+<td>0.030 s (810×)</td>
 </tr>
 </tbody>
 </table>
@@ -574,27 +574,27 @@ track times are for all animals together.</p>
 <tbody>
 <tr class="odd">
 <td>10,000</td>
-<td>2.65 s</td>
-<td>0.180 s (15×)</td>
-<td>0.149 s (18×)</td>
-<td>0.027 s (100×)</td>
-<td>0.011 s (248×)</td>
+<td>2.32 s</td>
+<td>0.179 s (13×)</td>
+<td>0.151 s (15×)</td>
+<td>0.025 s (94×)</td>
+<td>0.011 s (215×)</td>
 </tr>
 <tr class="even">
 <td>40,000</td>
-<td>7.21 s</td>
-<td>0.286 s (25×)</td>
-<td>0.273 s (26×)</td>
-<td>0.039 s (187×)</td>
-<td>0.018 s (402×)</td>
+<td>7.15 s</td>
+<td>0.285 s (25×)</td>
+<td>0.243 s (29×)</td>
+<td>0.034 s (209×)</td>
+<td>0.016 s (444×)</td>
 </tr>
 <tr class="odd">
 <td>160,000</td>
-<td>34.63 s</td>
-<td>0.656 s (53×)</td>
-<td>0.590 s (59×)</td>
-<td>0.072 s (482×)</td>
-<td>0.035 s (982×)</td>
+<td>24.56 s</td>
+<td>0.657 s (37×)</td>
+<td>0.579 s (42×)</td>
+<td>0.069 s (354×)</td>
+<td>0.034 s (726×)</td>
 </tr>
 </tbody>
 </table>
@@ -624,27 +624,27 @@ vectors)</h3>
 <tbody>
 <tr class="odd">
 <td>10,000</td>
-<td>0.63–0.99 s</td>
-<td>0.030–0.046 s (21–22×)</td>
-<td>0.031–0.044 s (20–22×)</td>
-<td>0.011–0.025 s (39–59×)</td>
-<td>0.009–0.017 s (60–77×)</td>
+<td>0.64–0.95 s</td>
+<td>0.030–0.052 s (18–22×)</td>
+<td>0.029–0.044 s (22–23×)</td>
+<td>0.011–0.025 s (38–60×)</td>
+<td>0.009–0.017 s (57–74×)</td>
 </tr>
 <tr class="even">
 <td>40,000</td>
-<td>2.59–3.96 s</td>
-<td>0.137–0.227 s (17–23×)</td>
-<td>0.134–0.229 s (17–23×)</td>
-<td>0.046–0.139 s (29–64×)</td>
-<td>0.040–0.087 s (45–74×)</td>
+<td>2.13–3.57 s</td>
+<td>0.125–0.208 s (17–19×)</td>
+<td>0.123–0.208 s (17–19×)</td>
+<td>0.042–0.124 s (29–54×)</td>
+<td>0.034–0.081 s (44–64×)</td>
 </tr>
 <tr class="odd">
 <td>160,000</td>
-<td>10.58–29.29 s</td>
-<td>0.610–3.417 s (9–39×)</td>
-<td>0.601–3.344 s (9–39×)</td>
-<td>0.199–2.999 s (10–110×)</td>
-<td>0.174–1.700 s (17–132×)</td>
+<td>7.50–16.49 s</td>
+<td>0.505–2.952 s (6–17×)</td>
+<td>0.517–2.956 s (6–17×)</td>
+<td>0.175–2.601 s (6–46×)</td>
+<td>0.144–1.390 s (12–57×)</td>
 </tr>
 </tbody>
 </table>
@@ -674,27 +674,27 @@ all animals)</h3>
 <tbody>
 <tr class="odd">
 <td>10,000</td>
-<td>0.68 s</td>
-<td>0.169 s (4.0×)</td>
-<td>0.142 s (4.8×)</td>
-<td>0.101 s (6.7×)</td>
-<td>0.108 s (6.3×)</td>
+<td>0.71 s</td>
+<td>0.161 s (4.4×)</td>
+<td>0.142 s (5.0×)</td>
+<td>0.097 s (7.3×)</td>
+<td>0.106 s (6.6×)</td>
 </tr>
 <tr class="even">
 <td>40,000</td>
-<td>2.72 s</td>
-<td>0.859 s (3.2×)</td>
-<td>0.769 s (3.5×)</td>
-<td>0.490 s (5.6×)</td>
-<td>0.851 s (3.2×)</td>
+<td>2.43 s</td>
+<td>0.861 s (2.8×)</td>
+<td>0.772 s (3.1×)</td>
+<td>0.485 s (5.0×)</td>
+<td>0.874 s (2.8×)</td>
 </tr>
 <tr class="odd">
 <td>160,000</td>
-<td>14.63 s</td>
-<td>7.439 s (2.0×)</td>
-<td>7.182 s (2.0×)</td>
-<td>4.663 s (3.1×)</td>
-<td>10.685 s (1.4×)</td>
+<td>9.76 s</td>
+<td>6.700 s (1.5×)</td>
+<td>6.292 s (1.6×)</td>
+<td>3.938 s (2.5×)</td>
+<td>8.812 s (1.1×)</td>
 </tr>
 </tbody>
 </table>
@@ -714,24 +714,24 @@ all animals)</h3>
 <tbody>
 <tr class="odd">
 <td>10,000</td>
-<td>1.62 s</td>
-<td>0.043 s (38×)</td>
-<td>0.020 s (81×)</td>
-<td>0.015 s (109×)</td>
+<td>1.65 s</td>
+<td>0.043 s (39×)</td>
+<td>0.019 s (86×)</td>
+<td>0.015 s (111×)</td>
 </tr>
 <tr class="even">
 <td>40,000</td>
-<td>6.16 s</td>
-<td>0.164 s (38×)</td>
-<td>0.071 s (86×)</td>
-<td>0.051 s (122×)</td>
+<td>6.04 s</td>
+<td>0.154 s (39×)</td>
+<td>0.065 s (93×)</td>
+<td>0.048 s (125×)</td>
 </tr>
 <tr class="odd">
 <td>160,000</td>
-<td>36.34 s</td>
-<td>0.720 s (50×)</td>
-<td>0.317 s (115×)</td>
-<td>0.227 s (160×)</td>
+<td>28.94 s</td>
+<td>0.637 s (45×)</td>
+<td>0.267 s (108×)</td>
+<td>0.198 s (146×)</td>
 </tr>
 </tbody>
 </table>
@@ -759,24 +759,24 @@ animals)</h3>
 <tbody>
 <tr class="odd">
 <td>10,000</td>
-<td>1.66 s</td>
-<td>0.642 s (2.6×)</td>
-<td>0.608 s (2.7×)</td>
-<td>0.333 s (5.0×)</td>
+<td>1.59 s</td>
+<td>0.663 s (2.4×)</td>
+<td>0.622 s (2.6×)</td>
+<td>0.328 s (4.8×)</td>
 </tr>
 <tr class="even">
 <td>40,000</td>
-<td>6.58 s</td>
-<td>3.228 s (2.0×)</td>
-<td>3.389 s (1.9×)</td>
-<td>1.811 s (3.6×)</td>
+<td>5.98 s</td>
+<td>3.234 s (1.8×)</td>
+<td>3.118 s (1.9×)</td>
+<td>1.607 s (3.7×)</td>
 </tr>
 <tr class="odd">
 <td>160,000</td>
-<td>33.55 s</td>
-<td>21.854 s (1.5×)</td>
-<td>22.745 s (1.5×)</td>
-<td>12.642 s (2.7×)</td>
+<td>31.20 s</td>
+<td>19.769 s (1.6×)</td>
+<td>19.374 s (1.6×)</td>
+<td>10.070 s (3.1×)</td>
 </tr>
 </tbody>
 </table>
@@ -803,31 +803,31 @@ animals)</h3>
 <tbody>
 <tr class="odd">
 <td>10,000</td>
-<td>0.0531 s</td>
-<td>0.0645 s (0.8×)</td>
-<td>0.0518 s</td>
-<td>0.0006 s (81.2×)</td>
+<td>0.0505 s</td>
+<td>0.0720 s (0.7×)</td>
+<td>0.0549 s</td>
+<td>0.0005 s (113.5×)</td>
 </tr>
 <tr class="even">
 <td>40,000</td>
-<td>0.3911 s</td>
-<td>0.4043 s (1.0×)</td>
-<td>0.4050 s</td>
-<td>0.0014 s (296.0×)</td>
+<td>0.3616 s</td>
+<td>0.3926 s (0.9×)</td>
+<td>0.3711 s</td>
+<td>0.0013 s (281.5×)</td>
 </tr>
 <tr class="odd">
 <td>160,000</td>
-<td>2.7731 s</td>
-<td>3.0069 s (0.9×)</td>
-<td>2.9883 s</td>
-<td>0.0051 s (590.7×)</td>
+<td>2.7960 s</td>
+<td>3.9008 s (0.7×)</td>
+<td>2.8863 s</td>
+<td>0.0046 s (624.9×)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Full fit, animal 1 (<code>p = 0</code>):</strong> master 21.7
-s → devel 0.20 s (110×). <strong>Full fit, animal 1
-(<code>p = TRUE</code>):</strong> master 81.6 s → devel 1.46 s
-(55.8×).</p>
+<p><strong>Full fit, animal 1 (<code>p = 0</code>):</strong> master 17.7
+s → devel 0.21 s (82×). <strong>Full fit, animal 1
+(<code>p = TRUE</code>):</strong> master 68.0 s → devel 1.49 s
+(45.7×).</p>
 </div>
 </div>
 <div id="notes" class="section level2">
