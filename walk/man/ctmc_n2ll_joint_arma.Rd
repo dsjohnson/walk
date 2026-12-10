@@ -29,7 +29,8 @@ ctmc_n2ll_joint_arma(
   nthreads = 1L,
   prune = 0,
   drop = 0,
-  sde_a = 0
+  sde_a = 0,
+  max_unif = 0
 )
 }
 \value{

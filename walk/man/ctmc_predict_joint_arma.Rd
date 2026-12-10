@@ -29,7 +29,8 @@ ctmc_predict_joint_arma(
   clip,
   nthreads = 1L,
   drop = 0,
-  sde_a = 0
+  sde_a = 0,
+  max_unif = 0
 )
 }
 \value{

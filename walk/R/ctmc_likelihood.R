@@ -55,7 +55,8 @@ ctmc_n2ll <- function(par, data_list, debug=0, ...){
     k = data_list$k,
     norm = data_list$norm,
     clip = data_list$clip,
-    sde_a = sde_a_of(data_list)
+    sde_a = sde_a_of(data_list),
+    max_unif = unif_cap(data_list)
   )
   
 }
@@ -127,7 +128,8 @@ ctmc_n2ll_joint <- function(par, data_list, by_segment=FALSE, debug=0, ...){
     a_m = data_list$a_m,
     form = form_code(data_list),
     k = data_list$k, norm = data_list$norm, clip = data_list$clip,
-    nthreads = as.integer(nthreads), prune = prune, drop = drop, sde_a = sde_a_of(data_list)
+    nthreads = as.integer(nthreads), prune = prune, drop = drop, sde_a = sde_a_of(data_list),
+    max_unif = unif_cap(data_list)
   )
   out <- if(by_segment) r$n2ll else sum(r$n2ll)
   if(length(r$zero_obs)) attr(out, "zero_obs") <- r$zero_obs
@@ -215,7 +217,8 @@ ctmc_n2ll_grad <- function(par, data_list, by_segment = FALSE){
     link_r = link_r, a_r = data_list$a_r, l_r = data_list$l_r, u_r = data_list$u_r,
     link_m = link_m, a_m = data_list$a_m, norm = data_list$norm,
     hij = hij, form = form_i, k_sde = k_sde, clip = clip, ddelta = ddelta,
-    nthreads = as.integer(nthreads), prune = prune, drop = drop, sde_a = sde_a_of(data_list))
+    nthreads = as.integer(nthreads), prune = prune, drop = drop, sde_a = sde_a_of(data_list),
+    max_unif = unif_cap(data_list))
   # parameter order: beta_q_r, beta_q_m, logit_p (as in par_map)
   ord <- c(par_map$beta_q_r, par_map$beta_q_m, par_map$logit_p)
   G <- r$grad; Gp <- matrix(0, length(par), ncol(G)); Gp[ord, ] <- G
@@ -331,3 +334,17 @@ lim_ud_logistic <- function(par, data_list, grad = FALSE, clip = TRUE){
   }
   out
 }
+
+# Cap on the expected number of uniformized jumps (exit rate x dt) in one time step, i.e. on the
+# length of the uniformization series. Parameters implying a much faster process than the data
+# can support (e.g. bad starting values) would otherwise make one likelihood evaluation run for
+# hours; with the cap the C++ code stops with a "walk_unif_cap" error instead. Older data_list
+# objects without the element get the default.
+#' @noRd
+unif_cap <- function(data_list){
+  mu <- data_list$max_unif
+  if(is.null(mu)) 1e6 else as.numeric(mu)
+}
+
+#' @noRd
+is_unif_cap_error <- function(e) inherits(e, "error") && grepl("^walk_unif_cap", conditionMessage(e))

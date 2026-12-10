@@ -26,6 +26,16 @@
 #' than finite differences. Available for all model forms, `clip` values and `delta` choices
 #' (see \code{\link{ctmc_n2ll_grad}}); finite differences are used only with `gradient = FALSE`
 #' or when a `gr` is given in `...`.
+#' @param max_unif Cap on the expected number of uniformized jumps in one time step (largest
+#' exit rate x `dt`), i.e. on the length of the uniformization series. The cost of one likelihood
+#' evaluation grows linearly with this number, so parameter values implying movement far faster than
+#' the data support (e.g. poor starting values) could otherwise make a single evaluation run for
+#' hours. Trial points of the optimiser that exceed the cap are rejected (treated like the rate
+#' guard: value `Inf`), and a start that exceeds it stops with an error suggesting smaller starting
+#' values. Direct calls to \code{\link{ctmc_n2ll}}, \code{\link{ctmc_n2ll_joint}},
+#' \code{\link{ctmc_n2ll_grad}} and \code{\link{predict_ctmc}} use the value stored in
+#' `data_list$max_unif`. Defaults to `1e6`: no realistic model needs that many jumps between two
+#' observations, and one such step costs roughly 1 s per 50 active cells; `0` removes the cap.
 #' @param debug Integer from 1-4. Opens browser() at various points in the function call. Mostly for 
 #' package developers. 
 #' @param ... Additional arguments passed to the optimization function 
@@ -50,7 +60,7 @@ fit_ctmc <- function(walk_data,
                      model_parameters = ctmc_control(), 
                      pen_fun = NULL, hessian=TRUE, start=NULL, method="nlminb", 
                      fit=TRUE, eq_prec = 1.0e-8, nthreads = 1, prune = 0, drop = eq_prec,
-                     gradient = TRUE, debug=0, ...){
+                     gradient = TRUE, max_unif = 1e6, debug=0, ...){
   
   if(debug==1) browser()
   # cell_idx_df <- select(walk_data$q_r, cell, cellx) %>% distinct()
@@ -205,6 +215,7 @@ fit_ctmc <- function(walk_data,
     X_q_m = X_q_m,
     par_map = par_map,
     eq_prec = eq_prec,
+    max_unif = max_unif,
     link_r=link_r,
     a_r = a_r,
     l_r = l_r,
@@ -236,6 +247,7 @@ fit_ctmc <- function(walk_data,
   # The value at the last gradient point is cached: optimisers usually ask for f and gr at the
   # same parameters, and ctmc_n2ll_grad() returns both.
   cache <- new.env(parent = emptyenv())
+  cache$n_cap <- 0L     # evaluations rejected by max_unif
   use_grad <- isTRUE(gradient) && grad_supported(data_list) && !("gr" %in% names(list(...)))
   # Rate guard: the cost of one evaluation grows with the uniformization rate (the fastest total
   # leaving rate), and an optimiser trial step can jump to a rate many times higher than anything
@@ -247,7 +259,14 @@ fit_ctmc <- function(walk_data,
   gr_fun <- function(par, data_list, ...){
     if(!is.null(cache$par) && identical(par, cache$par) && !is.null(cache$g)) return(cache$g)
     if(guard_hit(par)){ cache$par <- par; cache$f <- Inf; cache$g <- rep(NA_real_, length(par)); return(cache$g) }
-    v <- ctmc_n2ll_grad(par, data_list)
+    v <- tryCatch(ctmc_n2ll_grad(par, data_list), error = function(e) e)
+    if(inherits(v, "error")){
+      if(!is_unif_cap_error(v)) stop(v)
+      cache$par <- par; cache$f <- Inf; cache$g <- rep(NA_real_, length(par)); cache$cap_hit <- TRUE
+      cache$n_cap <- cache$n_cap + 1L
+      return(cache$g)
+    }
+    cache$cap_hit <- FALSE
     g <- attr(v, "gradient")
     if(!is.null(pen_fun)) g <- g - 2*numDeriv::grad(pen_fun, par)
     cache$par <- par; cache$f <- as.numeric(v) - 2*pen(par)
@@ -261,13 +280,27 @@ fit_ctmc <- function(walk_data,
     if(!is.null(cache$par) && identical(par, cache$par)) return(cache$f)
     if(use_grad){ gr_fun(par, data_list); return(cache$f) }
     if(guard_hit(par)) return(Inf)
-    as.numeric(ctmc_n2ll_joint(par, data_list, debug=0)) - 2*pen(par)
+    v <- tryCatch(ctmc_n2ll_joint(par, data_list, debug=0), error = function(e) e)
+    if(inherits(v, "error")){ if(is_unif_cap_error(v)){ cache$cap_hit <- TRUE; cache$n_cap <- cache$n_cap + 1L; return(Inf) }; stop(v) }
+    cache$cap_hit <- FALSE
+    as.numeric(v) - 2*pen(par)
   }
   
   if(debug==2) browser()
   
   # opt <- optimx::optimr(par=par_start, fn=obj_fun, method=method, data_list=data_list, control = list(trace=10, rel.tol=1.0e-3))
   # ctmc_n2ll(par_start, data_list, debug=1)
+  
+  # A start whose evaluation exceeds max_unif would only be rejected (Inf); say why instead of
+  # letting the optimiser fail obscurely. (With the analytic gradient the result is cached and reused.)
+  if(fit && max_unif > 0){
+    f0 <- obj_fun(par_start, data_list)
+    if(isTRUE(cache$cap_hit))
+      stop("The starting values imply more than max_unif = ", format(max_unif), " uniformization ",
+           "terms in a time step (exit rate x dt), i.e. far faster movement than the data support. ",
+           "Use smaller starting values for the rate parameters (q_r intercept and/or movement ",
+           "coefficients), or raise max_unif.", call. = FALSE)
+  }
   
   if(fit){
     message('Optimizing likelihood...')  
@@ -278,6 +311,16 @@ fit_ctmc <- function(walk_data,
       optimx::optimr(par=par_start, fn=obj_fun, method=method, data_list=data_list, ...)
     }
     
+    # If the optimiser kept running into max_unif and stopped close to it, the estimate is limited
+    # by the cap, not by the data.
+    if(cache$n_cap > 0 && max_unif > 0){
+      a_hat <- unif_rate(opt$par, data_list) * max(data_list$dt)
+      if(is.finite(a_hat) && a_hat > 0.5 * max_unif)
+        warning("The optimisation was limited by max_unif = ", format(max_unif), " (", cache$n_cap,
+                " trial points rejected; the estimate implies ", format(a_hat, digits = 3),
+                " uniformization terms per step). Raise max_unif if this movement rate is plausible.",
+                call. = FALSE)
+    }
     if(opt$convergence!=0){
       warning("There might be a problem with optimization... See output 'optimx' object.")
       # return(list(opt=opt, data_list=data_list))

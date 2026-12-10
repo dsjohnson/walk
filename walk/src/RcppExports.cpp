@@ -65,8 +65,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // ctmc_n2ll_grad_arma
-Rcpp::List ctmc_n2ll_grad_arma(const arma::sp_mat& L, const arma::vec& dt, const arma::uvec& seg_start, int ns, const arma::umat& from_to, const arma::vec& Xb_q_r, const arma::vec& Xb_q_m, const arma::mat& X_q_r, const arma::mat& X_q_m, double p, bool has_p, const arma::rowvec& delta, double eq_prec, int link_r, double a_r, double l_r, double u_r, int link_m, double a_m, bool norm, const arma::vec& hij, int form, double k_sde, double clip, const arma::mat& ddelta, int nthreads, double prune, double drop, double sde_a);
-RcppExport SEXP _walk_ctmc_n2ll_grad_arma(SEXP LSEXP, SEXP dtSEXP, SEXP seg_startSEXP, SEXP nsSEXP, SEXP from_toSEXP, SEXP Xb_q_rSEXP, SEXP Xb_q_mSEXP, SEXP X_q_rSEXP, SEXP X_q_mSEXP, SEXP pSEXP, SEXP has_pSEXP, SEXP deltaSEXP, SEXP eq_precSEXP, SEXP link_rSEXP, SEXP a_rSEXP, SEXP l_rSEXP, SEXP u_rSEXP, SEXP link_mSEXP, SEXP a_mSEXP, SEXP normSEXP, SEXP hijSEXP, SEXP formSEXP, SEXP k_sdeSEXP, SEXP clipSEXP, SEXP ddeltaSEXP, SEXP nthreadsSEXP, SEXP pruneSEXP, SEXP dropSEXP, SEXP sde_aSEXP) {
+Rcpp::List ctmc_n2ll_grad_arma(const arma::sp_mat& L, const arma::vec& dt, const arma::uvec& seg_start, int ns, const arma::umat& from_to, const arma::vec& Xb_q_r, const arma::vec& Xb_q_m, const arma::mat& X_q_r, const arma::mat& X_q_m, double p, bool has_p, const arma::rowvec& delta, double eq_prec, int link_r, double a_r, double l_r, double u_r, int link_m, double a_m, bool norm, const arma::vec& hij, int form, double k_sde, double clip, const arma::mat& ddelta, int nthreads, double prune, double drop, double sde_a, double max_unif);
+RcppExport SEXP _walk_ctmc_n2ll_grad_arma(SEXP LSEXP, SEXP dtSEXP, SEXP seg_startSEXP, SEXP nsSEXP, SEXP from_toSEXP, SEXP Xb_q_rSEXP, SEXP Xb_q_mSEXP, SEXP X_q_rSEXP, SEXP X_q_mSEXP, SEXP pSEXP, SEXP has_pSEXP, SEXP deltaSEXP, SEXP eq_precSEXP, SEXP link_rSEXP, SEXP a_rSEXP, SEXP l_rSEXP, SEXP u_rSEXP, SEXP link_mSEXP, SEXP a_mSEXP, SEXP normSEXP, SEXP hijSEXP, SEXP formSEXP, SEXP k_sdeSEXP, SEXP clipSEXP, SEXP ddeltaSEXP, SEXP nthreadsSEXP, SEXP pruneSEXP, SEXP dropSEXP, SEXP sde_aSEXP, SEXP max_unifSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -99,7 +99,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< double >::type prune(pruneSEXP);
     Rcpp::traits::input_parameter< double >::type drop(dropSEXP);
     Rcpp::traits::input_parameter< double >::type sde_a(sde_aSEXP);
-    rcpp_result_gen = Rcpp::wrap(ctmc_n2ll_grad_arma(L, dt, seg_start, ns, from_to, Xb_q_r, Xb_q_m, X_q_r, X_q_m, p, has_p, delta, eq_prec, link_r, a_r, l_r, u_r, link_m, a_m, norm, hij, form, k_sde, clip, ddelta, nthreads, prune, drop, sde_a));
+    Rcpp::traits::input_parameter< double >::type max_unif(max_unifSEXP);
+    rcpp_result_gen = Rcpp::wrap(ctmc_n2ll_grad_arma(L, dt, seg_start, ns, from_to, Xb_q_r, Xb_q_m, X_q_r, X_q_m, p, has_p, delta, eq_prec, link_r, a_r, l_r, u_r, link_m, a_m, norm, hij, form, k_sde, clip, ddelta, nthreads, prune, drop, sde_a, max_unif));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -133,8 +134,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // ctmc_n2ll_arma
-double ctmc_n2ll_arma(const arma::sp_mat& L, const arma::vec& dt, int ns, const arma::umat& from_to, const arma::vec& Xb_q_r, const arma::vec& Xb_q_m, double p, const arma::rowvec& delta, const arma::vec& hij, double eq_prec, int link_r, double a_r, double l_r, double u_r, int link_m, double a_m, int form, double k, bool norm, double clip, double sde_a);
-RcppExport SEXP _walk_ctmc_n2ll_arma(SEXP LSEXP, SEXP dtSEXP, SEXP nsSEXP, SEXP from_toSEXP, SEXP Xb_q_rSEXP, SEXP Xb_q_mSEXP, SEXP pSEXP, SEXP deltaSEXP, SEXP hijSEXP, SEXP eq_precSEXP, SEXP link_rSEXP, SEXP a_rSEXP, SEXP l_rSEXP, SEXP u_rSEXP, SEXP link_mSEXP, SEXP a_mSEXP, SEXP formSEXP, SEXP kSEXP, SEXP normSEXP, SEXP clipSEXP, SEXP sde_aSEXP) {
+double ctmc_n2ll_arma(const arma::sp_mat& L, const arma::vec& dt, int ns, const arma::umat& from_to, const arma::vec& Xb_q_r, const arma::vec& Xb_q_m, double p, const arma::rowvec& delta, const arma::vec& hij, double eq_prec, int link_r, double a_r, double l_r, double u_r, int link_m, double a_m, int form, double k, bool norm, double clip, double sde_a, double max_unif);
+RcppExport SEXP _walk_ctmc_n2ll_arma(SEXP LSEXP, SEXP dtSEXP, SEXP nsSEXP, SEXP from_toSEXP, SEXP Xb_q_rSEXP, SEXP Xb_q_mSEXP, SEXP pSEXP, SEXP deltaSEXP, SEXP hijSEXP, SEXP eq_precSEXP, SEXP link_rSEXP, SEXP a_rSEXP, SEXP l_rSEXP, SEXP u_rSEXP, SEXP link_mSEXP, SEXP a_mSEXP, SEXP formSEXP, SEXP kSEXP, SEXP normSEXP, SEXP clipSEXP, SEXP sde_aSEXP, SEXP max_unifSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -159,13 +160,14 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< bool >::type norm(normSEXP);
     Rcpp::traits::input_parameter< double >::type clip(clipSEXP);
     Rcpp::traits::input_parameter< double >::type sde_a(sde_aSEXP);
-    rcpp_result_gen = Rcpp::wrap(ctmc_n2ll_arma(L, dt, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij, eq_prec, link_r, a_r, l_r, u_r, link_m, a_m, form, k, norm, clip, sde_a));
+    Rcpp::traits::input_parameter< double >::type max_unif(max_unifSEXP);
+    rcpp_result_gen = Rcpp::wrap(ctmc_n2ll_arma(L, dt, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij, eq_prec, link_r, a_r, l_r, u_r, link_m, a_m, form, k, norm, clip, sde_a, max_unif));
     return rcpp_result_gen;
 END_RCPP
 }
 // ctmc_n2ll_joint_arma
-Rcpp::List ctmc_n2ll_joint_arma(const arma::sp_mat& L, const arma::vec& dt, const arma::uvec& seg_start, int ns, const arma::umat& from_to, const arma::vec& Xb_q_r, const arma::vec& Xb_q_m, double p, const arma::rowvec& delta, const arma::vec& hij, double eq_prec, int link_r, double a_r, double l_r, double u_r, int link_m, double a_m, int form, double k, bool norm, double clip, int nthreads, double prune, double drop, double sde_a);
-RcppExport SEXP _walk_ctmc_n2ll_joint_arma(SEXP LSEXP, SEXP dtSEXP, SEXP seg_startSEXP, SEXP nsSEXP, SEXP from_toSEXP, SEXP Xb_q_rSEXP, SEXP Xb_q_mSEXP, SEXP pSEXP, SEXP deltaSEXP, SEXP hijSEXP, SEXP eq_precSEXP, SEXP link_rSEXP, SEXP a_rSEXP, SEXP l_rSEXP, SEXP u_rSEXP, SEXP link_mSEXP, SEXP a_mSEXP, SEXP formSEXP, SEXP kSEXP, SEXP normSEXP, SEXP clipSEXP, SEXP nthreadsSEXP, SEXP pruneSEXP, SEXP dropSEXP, SEXP sde_aSEXP) {
+Rcpp::List ctmc_n2ll_joint_arma(const arma::sp_mat& L, const arma::vec& dt, const arma::uvec& seg_start, int ns, const arma::umat& from_to, const arma::vec& Xb_q_r, const arma::vec& Xb_q_m, double p, const arma::rowvec& delta, const arma::vec& hij, double eq_prec, int link_r, double a_r, double l_r, double u_r, int link_m, double a_m, int form, double k, bool norm, double clip, int nthreads, double prune, double drop, double sde_a, double max_unif);
+RcppExport SEXP _walk_ctmc_n2ll_joint_arma(SEXP LSEXP, SEXP dtSEXP, SEXP seg_startSEXP, SEXP nsSEXP, SEXP from_toSEXP, SEXP Xb_q_rSEXP, SEXP Xb_q_mSEXP, SEXP pSEXP, SEXP deltaSEXP, SEXP hijSEXP, SEXP eq_precSEXP, SEXP link_rSEXP, SEXP a_rSEXP, SEXP l_rSEXP, SEXP u_rSEXP, SEXP link_mSEXP, SEXP a_mSEXP, SEXP formSEXP, SEXP kSEXP, SEXP normSEXP, SEXP clipSEXP, SEXP nthreadsSEXP, SEXP pruneSEXP, SEXP dropSEXP, SEXP sde_aSEXP, SEXP max_unifSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -194,7 +196,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< double >::type prune(pruneSEXP);
     Rcpp::traits::input_parameter< double >::type drop(dropSEXP);
     Rcpp::traits::input_parameter< double >::type sde_a(sde_aSEXP);
-    rcpp_result_gen = Rcpp::wrap(ctmc_n2ll_joint_arma(L, dt, seg_start, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij, eq_prec, link_r, a_r, l_r, u_r, link_m, a_m, form, k, norm, clip, nthreads, prune, drop, sde_a));
+    Rcpp::traits::input_parameter< double >::type max_unif(max_unifSEXP);
+    rcpp_result_gen = Rcpp::wrap(ctmc_n2ll_joint_arma(L, dt, seg_start, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij, eq_prec, link_r, a_r, l_r, u_r, link_m, a_m, form, k, norm, clip, nthreads, prune, drop, sde_a, max_unif));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -231,8 +234,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // ctmc_predict_joint_arma
-Rcpp::List ctmc_predict_joint_arma(const arma::sp_mat& L, const arma::vec& dt, const arma::uvec& seg_start, int ns, const arma::umat& from_to, const arma::vec& Xb_q_r, const arma::vec& Xb_q_m, double p, const arma::rowvec& delta, const arma::vec& hij, double eq_prec, double trunc_tol, int link_r, double a_r, double l_r, double u_r, int link_m, double a_m, int form, double k, bool norm, double clip, int nthreads, double drop, double sde_a);
-RcppExport SEXP _walk_ctmc_predict_joint_arma(SEXP LSEXP, SEXP dtSEXP, SEXP seg_startSEXP, SEXP nsSEXP, SEXP from_toSEXP, SEXP Xb_q_rSEXP, SEXP Xb_q_mSEXP, SEXP pSEXP, SEXP deltaSEXP, SEXP hijSEXP, SEXP eq_precSEXP, SEXP trunc_tolSEXP, SEXP link_rSEXP, SEXP a_rSEXP, SEXP l_rSEXP, SEXP u_rSEXP, SEXP link_mSEXP, SEXP a_mSEXP, SEXP formSEXP, SEXP kSEXP, SEXP normSEXP, SEXP clipSEXP, SEXP nthreadsSEXP, SEXP dropSEXP, SEXP sde_aSEXP) {
+Rcpp::List ctmc_predict_joint_arma(const arma::sp_mat& L, const arma::vec& dt, const arma::uvec& seg_start, int ns, const arma::umat& from_to, const arma::vec& Xb_q_r, const arma::vec& Xb_q_m, double p, const arma::rowvec& delta, const arma::vec& hij, double eq_prec, double trunc_tol, int link_r, double a_r, double l_r, double u_r, int link_m, double a_m, int form, double k, bool norm, double clip, int nthreads, double drop, double sde_a, double max_unif);
+RcppExport SEXP _walk_ctmc_predict_joint_arma(SEXP LSEXP, SEXP dtSEXP, SEXP seg_startSEXP, SEXP nsSEXP, SEXP from_toSEXP, SEXP Xb_q_rSEXP, SEXP Xb_q_mSEXP, SEXP pSEXP, SEXP deltaSEXP, SEXP hijSEXP, SEXP eq_precSEXP, SEXP trunc_tolSEXP, SEXP link_rSEXP, SEXP a_rSEXP, SEXP l_rSEXP, SEXP u_rSEXP, SEXP link_mSEXP, SEXP a_mSEXP, SEXP formSEXP, SEXP kSEXP, SEXP normSEXP, SEXP clipSEXP, SEXP nthreadsSEXP, SEXP dropSEXP, SEXP sde_aSEXP, SEXP max_unifSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -261,7 +264,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type nthreads(nthreadsSEXP);
     Rcpp::traits::input_parameter< double >::type drop(dropSEXP);
     Rcpp::traits::input_parameter< double >::type sde_a(sde_aSEXP);
-    rcpp_result_gen = Rcpp::wrap(ctmc_predict_joint_arma(L, dt, seg_start, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij, eq_prec, trunc_tol, link_r, a_r, l_r, u_r, link_m, a_m, form, k, norm, clip, nthreads, drop, sde_a));
+    Rcpp::traits::input_parameter< double >::type max_unif(max_unifSEXP);
+    rcpp_result_gen = Rcpp::wrap(ctmc_predict_joint_arma(L, dt, seg_start, ns, from_to, Xb_q_r, Xb_q_m, p, delta, hij, eq_prec, trunc_tol, link_r, a_r, l_r, u_r, link_m, a_m, form, k, norm, clip, nthreads, drop, sde_a, max_unif));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -393,12 +397,12 @@ static const R_CallMethodDef CallEntries[] = {
     {"_walk_bvn_lik_disc", (DL_FUNC) &_walk_bvn_lik_disc, 10},
     {"_walk_bvn_lik_list", (DL_FUNC) &_walk_bvn_lik_list, 12},
     {"_walk_omp_info", (DL_FUNC) &_walk_omp_info, 0},
-    {"_walk_ctmc_n2ll_grad_arma", (DL_FUNC) &_walk_ctmc_n2ll_grad_arma, 29},
+    {"_walk_ctmc_n2ll_grad_arma", (DL_FUNC) &_walk_ctmc_n2ll_grad_arma, 30},
     {"_walk_ctmc_Q_grad_arma", (DL_FUNC) &_walk_ctmc_Q_grad_arma, 19},
-    {"_walk_ctmc_n2ll_arma", (DL_FUNC) &_walk_ctmc_n2ll_arma, 21},
-    {"_walk_ctmc_n2ll_joint_arma", (DL_FUNC) &_walk_ctmc_n2ll_joint_arma, 25},
+    {"_walk_ctmc_n2ll_arma", (DL_FUNC) &_walk_ctmc_n2ll_arma, 22},
+    {"_walk_ctmc_n2ll_joint_arma", (DL_FUNC) &_walk_ctmc_n2ll_joint_arma, 26},
     {"_walk_ctmc_predict_arma", (DL_FUNC) &_walk_ctmc_predict_arma, 22},
-    {"_walk_ctmc_predict_joint_arma", (DL_FUNC) &_walk_ctmc_predict_joint_arma, 25},
+    {"_walk_ctmc_predict_joint_arma", (DL_FUNC) &_walk_ctmc_predict_joint_arma, 26},
     {"_walk_sp_mat_div", (DL_FUNC) &_walk_sp_mat_div, 2},
     {"_walk_stat_dist", (DL_FUNC) &_walk_stat_dist, 1},
     {"_walk_logit", (DL_FUNC) &_walk_logit, 3},

@@ -147,7 +147,8 @@ predict_ctmc <- function(fit, walk_data, aux_timestamp=NULL, trunc_tol=1.0e-8,
     clip = data_list$clip,
     nthreads = as.integer(nthreads),
     drop = drop,
-    sde_a = sde_a_of(data_list)
+    sde_a = sde_a_of(data_list),
+    max_unif = unif_cap(data_list)
   )
   rm(Lpred)
   if(length(out$zero_obs)){

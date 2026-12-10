@@ -51,6 +51,13 @@ struct Ctl {
   volatile int* abort;
   bool main;               // this thread may call R (check for interrupts)
   inline bool stop() { if (main && !*abort && user_interrupt()) *abort = 1; return *abort != 0; }
+  double max_at;           // cap on alpha * dt (expected uniformized jumps) per step; <= 0: none
+  volatile int* over;      // set when a step exceeds max_at (then abort is set too)
+  double* over_at;         // the offending alpha * dt (for the error message)
+  inline bool cap(double a) {
+    if (max_at > 0.0 && a > max_at) { if (!*over) *over_at = a; *over = 1; *abort = 1; return true; }
+    return false;
+  }
 };
 
 struct Workspace {
@@ -120,11 +127,13 @@ double propagate_dense(Workspace& ws, const QFlat& Pt, double alpha_0, double t,
   int m_lower, m;
   if (log_tol_ext < 0.0) { m_lower = 0; m = poisson_m_upper(alpha, log_tol_ext); }
   else poisson_window(alpha, tol, m_lower, m);
+  if (ctl.cap(alpha)) { m_lower = 0; m = 0; }   // runaway rate: see max_unif
   double la = std::log(alpha);
+  double pn = 0.0;
 
   for (int n = 0; n <= m; ++n) {
     if (n >= m_lower) {
-      const double pn = std::exp(n * la - alpha - std::lgamma(n + 1));
+      pn = poisson_weight_next(n, m_lower, alpha, la, pn);
       for (arma::uword i = 0; i < ns; ++i) res[i] += pn * vc[i];
     }
     if (n < m) {
@@ -177,11 +186,13 @@ double propagate_prescaled(Workspace& ws, const QFlat& Q, const QFlat* Qb,
   int m_lower, m;
   if (log_tol_ext < 0.0) { m_lower = 0; m = poisson_m_upper(alpha, log_tol_ext); }
   else poisson_window(alpha, tol, m_lower, m);
+  if (ctl.cap(alpha)) { m_lower = 0; m = 0; }   // runaway rate: see max_unif
   double la = std::log(alpha);
+  double pn = 0.0;
 
   for (int n = 0; n <= m; ++n) {
     if (n >= m_lower) {
-      double pn = std::exp(n * la - alpha - std::lgamma(n + 1));
+      pn = poisson_weight_next(n, m_lower, alpha, la, pn);
       for (arma::uword i : ws.act) {
         if (ws.mark_r[i] != ws.stamp_r) {
           ws.mark_r[i] = ws.stamp_r;
@@ -263,11 +274,13 @@ double propagate(Workspace& ws, const QFlat& Q, const QFlat* Qb, const double* q
   int m_lower, m;
   if (log_tol_ext < 0.0) { m_lower = 0; m = poisson_m_upper(alpha, log_tol_ext); }
   else poisson_window(alpha, tol, m_lower, m);
+  if (ctl.cap(alpha)) { m_lower = 0; m = 0; }   // runaway rate: see max_unif
   double la = std::log(alpha);
+  double pn = 0.0;
 
   for (int n = 0; n <= m; ++n) {
     if (n >= m_lower) {
-      double pn = std::exp(n * la - alpha - std::lgamma(n + 1));
+      pn = poisson_weight_next(n, m_lower, alpha, la, pn);
       for (arma::uword i : ws.act) {
         if (ws.mark_r[i] != ws.stamp_r) {
           ws.mark_r[i] = ws.stamp_r;
@@ -540,7 +553,7 @@ Rcpp::List ctmc_n2ll_joint_arma(
     int link_r, double a_r, double l_r, double u_r,
     int link_m, double a_m,
     int form, double k, bool norm, double clip,
-    int nthreads = 1, double prune = 0.0, double drop = 0.0, double sde_a = 0.0)
+    int nthreads = 1, double prune = 0.0, double drop = 0.0, double sde_a = 0.0, double max_unif = 0.0)
 {
   arma::uword N = dt.n_elem;
   if (L.n_cols != N) Rcpp::stop("ncol(L) must equal length(dt)");
@@ -585,7 +598,9 @@ Rcpp::List ctmc_n2ll_joint_arma(
   for (int t = 0; t < nt; ++t) wss.emplace_back(ns);
   for (arma::uword s = 0; s < S; ++s) zo[s].reserve(4);
   int failed = 0;
-  volatile int abort = 0;   // set by thread 0 when the user interrupts (Ctrl-C / Esc)
+  volatile int abort = 0;
+  volatile int over = 0;     // a step exceeded max_unif
+  double over_at = 0.0;   // set by thread 0 when the user interrupts (Ctrl-C / Esc)
 
   // Work distribution: a plain parallel region in which threads take the next
   // segment from a shared atomic counter (dynamic load balancing without
@@ -607,7 +622,7 @@ Rcpp::List ctmc_n2ll_joint_arma(
 #ifdef _OPENMP
     tid = omp_get_thread_num();
 #endif
-    Ctl ctl{&abort, tid == 0};
+    Ctl ctl{&abort, tid == 0, max_unif, &over, &over_at};
     for (;;) {
       long long sl;
 #ifdef _OPENMP
@@ -631,6 +646,10 @@ Rcpp::List ctmc_n2ll_joint_arma(
       }
     }
   }
+  if (over) Rcpp::stop("walk_unif_cap: a time step needs about %.3g uniformization terms (exit rate x dt), more than "
+        "max_unif = %.3g. The parameters imply extremely fast movement relative to the time between "
+        "observations. Use smaller (starting) values for the rate parameters, or raise max_unif "
+        "(fit_ctmc(max_unif = ...), or data_list$max_unif; 0 = no cap).", over_at, max_unif);
   if (abort) throw Rcpp::internal::InterruptedException();   // R sees a normal user interrupt
   if (failed) Rcpp::stop("ctmc_n2ll_joint_arma: out of memory (or other C++ error) in a worker thread.");
 

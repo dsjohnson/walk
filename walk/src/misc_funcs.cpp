@@ -35,7 +35,8 @@ arma::vec logit(const arma::vec& x, double L, double U) {
   if((U<=0.0) | (U<=L)) stop("'U' must be >0 and >L for logistic contraint.");
   arma::vec out(x);
   for(int i=0; i<x.size(); i++){
-    out(i) = L + (U-L)/(1+trunc_exp(-x(i)));
+    const double s = (x(i) >= 0.0) ? 1.0/(1.0 + std::exp(-x(i))) : std::exp(x(i))/(1.0 + std::exp(x(i)));
+    out(i) = L + (U-L)*s;
   }
   return(out);
 }

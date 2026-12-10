@@ -17,6 +17,7 @@ fit_ctmc(
   prune = 0,
   drop = eq_prec,
   gradient = TRUE,
+  max_unif = 1e+06,
   debug = 0,
   ...
 )
@@ -60,6 +61,17 @@ compute the Hessian by central differences of it? This needs far fewer likelihoo
 than finite differences. Available for all model forms, \code{clip} values and \code{delta} choices
 (see \code{\link{ctmc_n2ll_grad}}); finite differences are used only with \code{gradient = FALSE}
 or when a \code{gr} is given in \code{...}.}
+
+\item{max_unif}{Cap on the expected number of uniformized jumps in one time step (largest
+exit rate x \code{dt}), i.e. on the length of the uniformization series. The cost of one likelihood
+evaluation grows linearly with this number, so parameter values implying movement far faster than
+the data support (e.g. poor starting values) could otherwise make a single evaluation run for
+hours. Trial points of the optimiser that exceed the cap are rejected (treated like the rate
+guard: value \code{Inf}), and a start that exceeds it stops with an error suggesting smaller starting
+values. Direct calls to \code{\link{ctmc_n2ll}}, \code{\link{ctmc_n2ll_joint}},
+\code{\link{ctmc_n2ll_grad}} and \code{\link{predict_ctmc}} use the value stored in
+\code{data_list$max_unif}. Defaults to \code{1e6}: no realistic model needs that many jumps between two
+observations, and one such step costs roughly 1 s per 50 active cells; \code{0} removes the cap.}
 
 \item{debug}{Integer from 1-4. Opens browser() at various points in the function call. Mostly for
 package developers.}

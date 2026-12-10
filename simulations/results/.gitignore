@@ -10,3 +10,8 @@ walkbench_predict_times.csv
 walkbench_proc_telem_times.csv
 walkbench_ud_compare.csv
 walkbench_ud_times.csv
+walkbench_fit_p.csv
+walkbench_lik_p_times.csv
+walkbench_lik_p_values.csv
+walkbench_predict_p_compare.csv
+walkbench_predict_p_times.csv

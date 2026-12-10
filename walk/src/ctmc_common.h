@@ -26,24 +26,47 @@ inline void emission_update(arma::rowvec& v, const arma::sp_mat& Li, double p, i
 }
 
 // Poisson truncation window [m_lower, m] for uniformization rate alpha at
-// tolerance tol. Uses a per-tail tolerance of tol / 4 (clamped at 1e-15 so
-// 1 - tw stays strictly below 1 in double precision) so the two-sided window
-// and step-adaptive local rate stay within O(tol) of the exact exponential.
+// tolerance tol. Uses a per-tail tolerance of tol / 4 (clamped at 1e-15) so the
+// two-sided window and step-adaptive local rate stay within O(tol) of the exact
+// exponential. Walks outward from the mode with geometric tail bounds
+// (sum_{n>m} p_n <= p_{m+1} / (1 - alpha/(m+2)); sum_{n<L} p_n <= p_{L-1} / (1 - (L-1)/alpha)),
+// so it costs one lgamma call and O(sqrt(alpha)) multiplications instead of summing
+// the series from n = 0 (which lost the lower tail to cancellation for large alpha).
+// Identical to moveMMPP's mmpp_common.h::poisson_window().
 inline void poisson_window(double alpha, double tol, int& m_lower, int& m) {
+  if (!(alpha > 0.0)) { m_lower = 0; m = 0; return; }
   const double tw = std::max(0.25 * tol, 1e-15);
-  m = 0;
-  double rs = 0.0;
-  while (rs < (1.0 - tw)) {
-    rs += std::exp(m * std::log(alpha) - alpha - std::lgamma(m + 1));
-    m++;
-    if (m > 1000000) break;        // safety guard
+  const int mode = (int)std::floor(alpha);
+  const double la = std::log(alpha);
+  const double p_mode = std::exp(mode * la - alpha - std::lgamma(mode + 1.0));
+  m = mode;
+  double p_cur = p_mode;
+  while (m < 10000000) {
+    const double p_next = p_cur * (alpha / (double)(m + 1));
+    const double r = alpha / (double)(m + 2);
+    if (p_next <= tw * (1.0 - r)) break;
+    p_cur = p_next;
+    ++m;
   }
   m_lower = 0;
-  double ls = 0.0;
-  for (int n = 0; n <= m; ++n) {
-    ls += std::exp(n * std::log(alpha) - alpha - std::lgamma(n + 1));
-    if (ls < tw) m_lower = n; else break;
+  if (mode > 0) {
+    p_cur = p_mode;
+    for (int L = mode; L > 0; --L) {
+      const double p_prev = p_cur * ((double)L / alpha);
+      const double r = (double)(L - 1) / alpha;
+      if (r < 1.0 && p_prev <= tw * (1.0 - r)) { m_lower = L; break; }
+      p_cur = p_prev;
+    }
   }
+}
+
+// Poisson weight p_n for the propagation loops, computed incrementally
+// (p_n = p_{n-1} * alpha / n) with an exact exp/lgamma refresh at the first
+// term and every 128 terms to bound round-off. `pn` carries the previous weight.
+inline double poisson_weight_next(int n, int m_lower, double alpha, double la, double pn) {
+  if (n == m_lower || ((n - m_lower) & 127) == 0)
+    return std::exp(n * la - alpha - std::lgamma(n + 1.0));
+  return pn * (alpha / (double)n);
 }
 
 // Upper truncation point for a RELATIVE accuracy requirement: the smallest m >= floor(alpha)
@@ -51,7 +74,7 @@ inline void poisson_window(double alpha, double tol, int& m_lower, int& m) {
 // sum_{n>m} p_n <= p_{m+1} / (1 - alpha/(m+2)) (valid for m + 2 > alpha). Works for any log_tol
 // (e.g. log(1e-250)), unlike poisson_window(), whose 1 - tol test needs tol >~ 1e-15.
 inline int poisson_m_upper(double alpha, double log_tol) {
-  if (alpha <= 0.0) return 0;
+  if (!(alpha > 0.0)) return 0;
   const double la = std::log(alpha);
   int m = (int)std::floor(alpha);
   for (;; ++m) {

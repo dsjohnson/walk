@@ -50,6 +50,13 @@ struct CtlG {
   volatile int* abort;
   bool main;
   inline bool stop() { if (main && !*abort && user_interrupt_g()) *abort = 1; return *abort != 0; }
+  double max_at;           // cap on alpha * dt (expected uniformized jumps) per step; <= 0: none
+  volatile int* over;      // set when a step exceeds max_at (then abort is set too)
+  double* over_at;         // the offending alpha * dt (for the error message)
+  inline bool cap(double a) {
+    if (max_at > 0.0 && a > max_at) { if (!*over) *over_at = a; *over = 1; *abort = 1; return true; }
+    return false;
+  }
 };
 
 // P = I + Q/alpha in CSR form (row i = cells reachable from i, diagonal first),
@@ -116,12 +123,14 @@ double propagate_t(WorkG& ws, const PMat& Q, const double* qdiag, int np_rt,
   int m_lower, m;
   if (log_tol_ext < 0.0) { m_lower = 0; m = poisson_m_upper(alpha, log_tol_ext); }   // see kTruncRelTol
   else poisson_window(alpha, tol, m_lower, m);
+  if (ctl.cap(alpha)) { m_lower = 0; m = 0; }   // runaway rate: see max_unif
   double la = std::log(alpha);
+  double pn = 0.0;
   std::vector<double> Dk(np, 0.0), thr_d(np, 0.0);
   if (drop > 0.0) for (arma::uword i : ws.act) for (int k = 0; k < np; ++k) Dk[k] += std::abs(ws.vc[i * S + 1 + k]);
   for (int n = 0; n <= m; ++n) {
     if (n >= m_lower) {
-      double pn = std::exp(n * la - alpha - std::lgamma(n + 1));
+      pn = poisson_weight_next(n, m_lower, alpha, la, pn);
       for (arma::uword i : ws.act) {
         double* r = &ws.res[i * S];
         if (ws.mark_r[i] != ws.stamp_r) {
@@ -488,11 +497,12 @@ double segment_g(arma::uword i0, arma::uword i1, const arma::uword* Lcp, const a
 inline void link_fn(int link, double x, double a, double L, double U, double& f, double& df) {
   if (link == 1) {                       // soft_plus
     f = std::max(0.0, x) + std::log1p(std::exp(-std::abs(a * x))) / a;
-    df = 1.0 / (1.0 + std::exp(-a * x));
+    const double ax = a * x;             // sign-split logistic: no overflow for large |a x|
+    df = (ax >= 0.0) ? 1.0 / (1.0 + std::exp(-ax)) : std::exp(ax) / (1.0 + std::exp(ax));
   } else if (link == 2) {                // log (trunc_exp as in load_Q)
     f = arma::trunc_exp(x); df = f;
   } else {                               // logit
-    double s = 1.0 / (1.0 + arma::trunc_exp(-x));
+    const double s = (x >= 0.0) ? 1.0 / (1.0 + std::exp(-x)) : std::exp(x) / (1.0 + std::exp(x));
     f = L + (U - L) * s; df = (U - L) * s * (1.0 - s);
   }
 }
@@ -633,7 +643,7 @@ Rcpp::List ctmc_n2ll_grad_arma(
     const arma::rowvec& delta, double eq_prec,
     int link_r, double a_r, double l_r, double u_r, int link_m, double a_m, bool norm,
     const arma::vec& hij, int form, double k_sde, double clip, const arma::mat& ddelta,
-    int nthreads = 1, double prune = 0.0, double drop = 0.0, double sde_a = 0.0)
+    int nthreads = 1, double prune = 0.0, double drop = 0.0, double sde_a = 0.0, double max_unif = 0.0)
 {
   arma::uword N = dt.n_elem;
   if (L.n_cols != N) Rcpp::stop("ncol(L) must equal length(dt)");
@@ -689,6 +699,8 @@ Rcpp::List ctmc_n2ll_grad_arma(
   for (arma::uword s = 0; s < Sg; ++s) zo[s].reserve(4);
   int failed = 0;
   volatile int abort = 0;
+  volatile int over = 0;     // a step exceeded max_unif
+  double over_at = 0.0;
   long long next_seg = 0;
   const long long S_ll = (long long)Sg;
   double* Gp = G.memptr();
@@ -700,7 +712,7 @@ Rcpp::List ctmc_n2ll_grad_arma(
 #ifdef _OPENMP
     tid = omp_get_thread_num();
 #endif
-    CtlG ctl{&abort, tid == 0};
+    CtlG ctl{&abort, tid == 0, max_unif, &over, &over_at};
     for (;;) {
       long long sl;
 #ifdef _OPENMP
@@ -724,6 +736,10 @@ Rcpp::List ctmc_n2ll_grad_arma(
       }
     }
   }
+  if (over) Rcpp::stop("walk_unif_cap: a time step needs about %.3g uniformization terms (exit rate x dt), more than "
+        "max_unif = %.3g. The parameters imply extremely fast movement relative to the time between "
+        "observations. Use smaller (starting) values for the rate parameters, or raise max_unif "
+        "(fit_ctmc(max_unif = ...), or data_list$max_unif; 0 = no cap).", over_at, max_unif);
   if (abort) throw Rcpp::internal::InterruptedException();
   if (failed) Rcpp::stop("ctmc_n2ll_grad_arma: out of memory (or other C++ error) in a worker thread.");
   std::vector<int> zall;

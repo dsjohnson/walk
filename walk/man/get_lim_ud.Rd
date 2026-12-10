@@ -14,11 +14,11 @@ get_lim_ud(fit = NULL, hpd = NULL, clip = TRUE, method = NULL, ...)
 
 \item{clip}{If truncation was used for the rate matrix during model fitting, should it be used here?}
 
-\item{method}{Method used for eigen decomposition. One of \code{"lu"} or \code{"arpack"}. For
-\code{form = "logistic"} (with symmetric neighborhoods) the default is the exact closed form
-(\code{"closed"}, see \code{\link{lim_ud_logistic}}); \code{"lu"} or \code{"arpack"} can still be requested.}
-
-\item{...}{Extra arguments to pass to \code{\link[rARPACK]{eigs}}}
+\item{method}{Either \code{"lu"} (sparse direct solve, the default for general models) or
+\code{"closed"} (exact closed form for \code{form = "logistic"} with symmetric neighborhoods, the default
+there; see \code{\link{lim_ud_logistic}}). \code{"lu"} solves \eqn{\pi Q = 0} by deflation: it removes
+the state \eqn{k} with the largest exit rate, solves the remaining (nonsingular for an irreducible
+\eqn{Q}) sparse system \eqn{Q^T_{-k,-k}\pi_{-k} = -Q^T_{-k,k}} with \eqn{\pi_k = 1}, and normalises.}
 }
 \value{
 An object of class \code{"ctmc_ud"} (a \code{data.frame}) containing cell

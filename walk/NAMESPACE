@@ -54,13 +54,9 @@ import(dplyr)
 import(numDeriv)
 import(optimx)
 importFrom(Matrix,
-  Matrix,
   diag,
-  expand,
-  lu,
   rowSums,
-  sparseMatrix,
-  t
+  sparseMatrix
 )
 importFrom(ctmm,uere)
 importFrom(graphics,plot)
@@ -70,7 +66,6 @@ importFrom(igraph,
   graph_from_data_frame
 )
 importFrom(methods,as)
-importFrom(rARPACK,eigs)
 importFrom(sf,
   st_drop_geometry,
   st_geometry_type
@@ -82,7 +77,6 @@ importFrom(stats,
   coef,
   confint,
   logLik,
-  median,
   model.matrix,
   nobs,
   plogis,

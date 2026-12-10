@@ -28,7 +28,8 @@ double ctmc_n2ll_arma(
     double k,
     bool norm,
     double clip,
-    double sde_a = 0.0)
+    double sde_a = 0.0,
+    double max_unif = 0.0)
 {
   // Reference single-chain forward algorithm (dense vectors). fit_ctmc() uses
   // ctmc_n2ll_joint_arma(); this one is kept as an independent check of it.
@@ -46,7 +47,7 @@ double ctmc_n2ll_arma(
   log_lik_v(0) = log(u);
   arma::rowvec phi = v/u;
   for(int i=1; i<N; i++){
-    v = v_exp_Q_t_pre(phi, P, alpha_0, dt(i), eq_prec);
+    v = v_exp_Q_t_pre(phi, P, alpha_0, dt(i), eq_prec, 0.0, max_unif);
     emission_update(v, L.col(i).t(), p, ns);
     u = accu(v);
     log_lik_v(i) = log(u);

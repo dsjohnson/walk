@@ -31,7 +31,8 @@ double uniformization_P(const arma::sp_mat& Q, arma::sp_mat& P) {
 // v * exp(Q t) given a pre-built P and alpha_0.
 // ---------------------------------------------------------------------------
 arma::mat v_exp_Q_t_pre(const arma::rowvec& v, const arma::sp_mat& P,
-                        double alpha_0, double t, double tolerance, double log_tol_ext) {
+                        double alpha_0, double t, double tolerance, double log_tol_ext,
+                        double max_at) {
   int N = P.n_rows;
 
   // Handle the trivial edge case instantly
@@ -47,20 +48,27 @@ arma::mat v_exp_Q_t_pre(const arma::rowvec& v, const arma::sp_mat& P,
   // log_tol_ext < 0: all terms from n = 0, upper tail below exp(log_tol_ext) (see kTruncRelTol)
   if (log_tol_ext < 0.0) { m_lower = 0; m = poisson_m_upper(alpha, log_tol_ext); }
   else poisson_window(alpha, tolerance, m_lower, m);
+  if (max_at > 0.0 && alpha > max_at) Rcpp::stop("walk_unif_cap: a time step needs about %.3g uniformization terms (exit rate x dt), more than "
+        "max_unif = %.3g. The parameters imply extremely fast movement relative to the time between "
+        "observations. Use smaller (starting) values for the rate parameters, or raise max_unif "
+        "(fit_ctmc(max_unif = ...), or data_list$max_unif; 0 = no cap).", alpha, max_at);
 
   // 4. Forward accumulate the Poisson series
   arma::rowvec v_curr = v;
   arma::rowvec result(N, arma::fill::zeros);
 
+  const double la = std::log(alpha);
+  double pn = 0.0;
   for (int n = 0; n <= m; ++n) {
     if (n >= m_lower) {
-      double log_p_n = n * std::log(alpha) - alpha - std::lgamma(n + 1);
-      result += std::exp(log_p_n) * v_curr;
+      pn = poisson_weight_next(n, m_lower, alpha, la, pn);
+      result += pn * v_curr;
     }
     if (n < m) {
       // NB: `v_curr * P` (dense rowvec x sparse) is ~14x slower than
       // `P.t() * v_curr.t()` in Armadillo, for bit-identical results.
       v_curr = (P.t() * v_curr.t()).t();
+      if ((n & 255) == 255) Rcpp::checkUserInterrupt();   // single-threaded: safe to throw
     }
   }
 

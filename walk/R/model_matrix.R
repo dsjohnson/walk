@@ -23,7 +23,7 @@ dm_q_m <- function(formula, ddl){
   #   offset = as.vector(offset)
   #   offset = ifelse(is.na(offset), 0, offset)
   # }
-  keep_col <- !(apply(X, 2, sd)==0)
+  keep_col <- !(is_col_const(X))
   X <- X[,keep_col,drop=FALSE]
   #if(ncol(X)==0) X <- NA
   # uX <- unique(X)
@@ -41,7 +41,7 @@ dm_q_m <- function(formula, ddl){
 #' @export
 dm_q_r <- function(formula, ddl){
   X <- model.matrix(formula, ddl$q_r)
-  keep_col <- !((colMeans(X)!=1) & (apply(X, 2, sd)==0))
+  keep_col <- !((colMeans(X)!=1) & (is_col_const(X)))
   X <- X[,keep_col,drop=FALSE]
   
   #if(ncol(X)==0) X <- NA
@@ -66,6 +66,18 @@ dm_q_cell <- function(formula, ddl){
     stop("For form = 'logistic' the 'q_m' formula must use cell covariates (columns of walk_data$q_r), ",
          "not edge covariates such as gradients: ", conditionMessage(e), call. = FALSE))
   if(nrow(X) != nrow(ddl$q_r)) stop("Missing values in the cell covariates of the 'q_m' formula.")
-  keep_col <- apply(X, 2, function(x) diff(range(x)) > 0)
+  keep_col <- !is_col_const(X)
   X[, keep_col, drop=FALSE]
+}
+
+
+# TRUE for columns of X that are exactly constant (same test as moveMMPP). Replaces
+# apply(X, 2, sd) == 0, which can miss constant columns through round-off in sd() (e.g. a
+# constant non-representable value) and returns NA for a single-row X.
+#' @noRd
+is_col_const <- function(X) {
+  nc <- ncol(X)
+  if (nc == 0L) return(logical(0L))
+  if (nrow(X) <= 1L) return(rep(FALSE, nc))
+  vapply(seq_len(nc), function(j) { x <- X[, j]; all(x == x[1L]) }, logical(1L))
 }

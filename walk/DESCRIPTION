@@ -1,7 +1,7 @@
 Package: walk
 Title: Model Animal Movement With Continuous-Time Markov Chains
-Version: 0.0.2.9002
-Date: December 1, 2026
+Version: 0.0.2.9003
+Date: December 9, 2026
 Authors@R: 
     c(
     person("Devin S.", "Johnson", email="devin.johnson@noaa.gov", role = c("aut", "cre")),
@@ -13,7 +13,7 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports: 
     Matrix, terra, dplyr, numDeriv, optimx, sf, spdep, 
-    ctmm, methods, tidyr, rARPACK, igraph, ggplot2,
+    ctmm, methods, tidyr, igraph, ggplot2,
     stats, graphics, utils
 Suggests:
     testthat (>= 3.0.0)
