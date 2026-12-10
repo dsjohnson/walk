@@ -73,11 +73,7 @@ dm_q_cell <- function(formula, ddl){
 
 # TRUE for columns of X that are exactly constant (same test as moveMMPP). Replaces
 # apply(X, 2, sd) == 0, which can miss constant columns through round-off in sd() (e.g. a
-# constant non-representable value) and returns NA for a single-row X.
-#' @noRd
-is_col_const <- function(X) {
-  nc <- ncol(X)
-  if (nc == 0L) return(logical(0L))
-  if (nrow(X) <= 1L) return(rep(FALSE, nc))
-  vapply(seq_len(nc), function(j) { x <- X[, j]; all(x == x[1L]) }, logical(1L))
-}
+# constant non-representable value) and returns NA for a single-row X. is_col_const() is
+# imported from ctmcCore.
+#' @importFrom ctmcCore is_col_const
+NULL

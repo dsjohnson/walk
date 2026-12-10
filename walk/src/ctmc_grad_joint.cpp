@@ -29,11 +29,11 @@
 
 namespace {
 
-// must equal kDropRelTol in ctmc_n2ll_joint.cpp so value and gradient describe the same function
-const double kDropRelTolG = 1e-6;
-// carried-error check, as in segment_n2ll() (ctmc_n2ll_joint.cpp): kLookback / kCarryRelTol
-const int kLookbackG = 4;
-const double kCarryRelTolG = 1e-4;
+// the same tolerances as the likelihood (ctmc_n2ll_joint.cpp), from ctmcCore/constants.h, so value
+// and gradient describe the same function; carried-error check as in segment_n2ll()
+const double kDropRelTolG = ctmc::kDropRelTol;
+const int kLookbackG = ctmc::kLookback;
+const double kCarryRelTolG = ctmc::kCarryRelTol;
 struct CkptG {
   arma::uword step;
   std::vector<arma::uword> idx;
@@ -43,21 +43,8 @@ struct CkptG {
   double e, amp;
 };
 
-void chk_int_fn_g(void*) { R_CheckUserInterrupt(); }
-inline bool user_interrupt_g() { return R_ToplevelExec(chk_int_fn_g, NULL) == FALSE; }
-
-struct CtlG {
-  volatile int* abort;
-  bool main;
-  inline bool stop() { if (main && !*abort && user_interrupt_g()) *abort = 1; return *abort != 0; }
-  double max_at;           // cap on alpha * dt (expected uniformized jumps) per step; <= 0: none
-  volatile int* over;      // set when a step exceeds max_at (then abort is set too)
-  double* over_at;         // the offending alpha * dt (for the error message)
-  inline bool cap(double a) {
-    if (max_at > 0.0 && a > max_at) { if (!*over) *over_at = a; *over = 1; *abort = 1; return true; }
-    return false;
-  }
-};
+// interrupts + max_unif cap (ctmcCore/control.h)
+using CtlG = ctmc::Ctl;
 
 // P = I + Q/alpha in CSR form (row i = cells reachable from i, diagonal first),
 // with dP/dtheta_k (k < npq) stored row-major per entry.
@@ -493,18 +480,10 @@ double segment_g(arma::uword i0, arma::uword i1, const arma::uword* Lcp, const a
   return -2.0 * ll;
 }
 
-// link value and derivative
+// link value and derivative: walk's link codes 1 soft_plus, 2 log, otherwise logit (L, U), evaluated
+// by ctmc::link_val_deriv() (ctmcCore/links.h; codes 1-3 are the same there, 4 = logistic)
 inline void link_fn(int link, double x, double a, double L, double U, double& f, double& df) {
-  if (link == 1) {                       // soft_plus
-    f = std::max(0.0, x) + std::log1p(std::exp(-std::abs(a * x))) / a;
-    const double ax = a * x;             // sign-split logistic: no overflow for large |a x|
-    df = (ax >= 0.0) ? 1.0 / (1.0 + std::exp(-ax)) : std::exp(ax) / (1.0 + std::exp(ax));
-  } else if (link == 2) {                // log (trunc_exp as in load_Q)
-    f = arma::trunc_exp(x); df = f;
-  } else {                               // logit
-    const double s = (x >= 0.0) ? 1.0 / (1.0 + std::exp(-x)) : std::exp(x) / (1.0 + std::exp(x));
-    f = L + (U - L) * s; df = (U - L) * s * (1.0 - s);
-  }
+  ctmc::link_val_deriv(link == 1 || link == 2 ? link : ctmc::kLogit, x, a, L, U, f, df);
 }
 
 // Rate matrix Q (NOT yet scaled to P) and dQ/dtheta_k, k < npq, in CSR form, diagonal first.
@@ -537,11 +516,9 @@ void build_Q_grad(PMat& P, const arma::umat& from_to, const arma::vec& Xb_q_r, c
   if (form == 1) {
     for (int i = 0; i < ns; ++i) link_fn(link_r, Xb_q_r[i], a_r, l_r, u_r, r[i], dr[i]);
     for (arma::uword e = 0; e < E; ++e) {
-      if (link_m == 3) {                 // logistic, as load_Q(): m = 1/(1 + exp(-x)), dm = m (1 - m)
-        const double x = Xb_q_m[e];
-        mv[e] = (x >= 0.0) ? 1.0 / (1.0 + std::exp(-x)) : std::exp(x) / (1.0 + std::exp(x));
-        dm[e] = mv[e] * (1.0 - mv[e]);
-      } else link_fn(link_m == 1 ? 1 : 2, Xb_q_m[e], a_m, 0, 0, mv[e], dm[e]);
+      if (link_m == 3)                   // logistic, as load_Q(): m = 1/(1 + exp(-x)), dm = m (1 - m)
+        ctmc::link_val_deriv(ctmc::kLogistic, Xb_q_m[e], 1.0, 0.0, 0.0, mv[e], dm[e]);
+      else link_fn(link_m == 1 ? 1 : 2, Xb_q_m[e], a_m, 0, 0, mv[e], dm[e]);
     }
   } else {
     for (int i = 0; i < ns; ++i) { r[i] = arma::trunc_exp(Xb_q_r[i]); dr[i] = r[i]; }

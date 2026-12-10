@@ -4,7 +4,7 @@
 \alias{get_lim_ud}
 \title{Get the limiting utilization distribution of the CTMC movement process}
 \usage{
-get_lim_ud(fit = NULL, hpd = NULL, clip = TRUE, method = NULL, ...)
+get_lim_ud(fit = NULL, hpd = NULL, clip = TRUE, method = NULL)
 }
 \arguments{
 \item{fit}{A fitted model object from \code{\link[walk]{fit_ctmc}}.}

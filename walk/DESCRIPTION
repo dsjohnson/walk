@@ -12,16 +12,30 @@ License: CC0
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports: 
-    Matrix, terra, dplyr, numDeriv, optimx, sf, spdep, 
-    ctmm, methods, tidyr, igraph, ggplot2,
-    stats, graphics, utils
+    Matrix,
+    terra,
+    dplyr,
+    numDeriv,
+    optimx,
+    sf,
+    spdep,
+    ctmm,
+    methods,
+    tidyr,
+    igraph,
+    ggplot2,
+    stats,
+    graphics,
+    utils,
+    ctmcCore
 Suggests:
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 LinkingTo: 
-    Rcpp, RcppArmadillo
+    ctmcCore,
+    Rcpp,
+    RcppArmadillo
 NeedsCompilation: yes
 Depends: 
     R (>= 4.1.0)
-LazyData: true
 Config/roxygen2/version: 8.1.0

@@ -38,23 +38,9 @@
 
 namespace {
 
-void chk_int_fn_p(void*) { R_CheckUserInterrupt(); }
-inline bool user_interrupt_p() { return R_ToplevelExec(chk_int_fn_p, NULL) == FALSE; }
-
-struct CtlP {
-  volatile int* abort;
-  bool main;
-  inline bool stop() { if (main && !*abort && user_interrupt_p()) *abort = 1; return *abort != 0; }
-  double max_at;           // cap on alpha * dt (expected uniformized jumps) per step; <= 0: none
-  volatile int* over;      // set when a step exceeds max_at (then abort is set too)
-  double* over_at;         // the offending alpha * dt (for the error message)
-  inline bool cap(double a) {
-    if (max_at > 0.0 && a > max_at) { if (!*over) *over_at = a; *over = 1; *abort = 1; return true; }
-    return false;
-  }
-};
-
-const double kDropRelTolP = 1e-6;
+// interrupts + max_unif cap (ctmcCore/control.h) and the drop tolerance (ctmcCore/constants.h)
+using CtlP = ctmc::Ctl;
+const double kDropRelTolP = ctmc::kDropRelTol;
 
 struct WorkspaceP {
   std::vector<double> vc, vn, res;

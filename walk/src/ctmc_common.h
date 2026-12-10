@@ -5,6 +5,7 @@
 // prediction (ctmc_predict_arma.cpp) and matrix-exponential (v_exp_Q_t.cpp) code.
 
 #include "walk_types.h"
+#include <ctmcCore.h>
 
 // Rate matrix for either model form (1 = "mult", 2 = "sde"). The R form "logistic" is form 1 with
 // link_m = 3 (logistic movement link) and norm = false. sde_a: drift transform of "sde"
@@ -25,64 +26,11 @@ inline void emission_update(arma::rowvec& v, const arma::sp_mat& Li, double p, i
   if (arma::accu(Li) > 0) v = v % ((1.0 - p) * Li) + (p / ns) * v;
 }
 
-// Poisson truncation window [m_lower, m] for uniformization rate alpha at
-// tolerance tol. Uses a per-tail tolerance of tol / 4 (clamped at 1e-15) so the
-// two-sided window and step-adaptive local rate stay within O(tol) of the exact
-// exponential. Walks outward from the mode with geometric tail bounds
-// (sum_{n>m} p_n <= p_{m+1} / (1 - alpha/(m+2)); sum_{n<L} p_n <= p_{L-1} / (1 - (L-1)/alpha)),
-// so it costs one lgamma call and O(sqrt(alpha)) multiplications instead of summing
-// the series from n = 0 (which lost the lower tail to cancellation for large alpha).
-// Identical to moveMMPP's mmpp_common.h::poisson_window().
-inline void poisson_window(double alpha, double tol, int& m_lower, int& m) {
-  if (!(alpha > 0.0)) { m_lower = 0; m = 0; return; }
-  const double tw = std::max(0.25 * tol, 1e-15);
-  const int mode = (int)std::floor(alpha);
-  const double la = std::log(alpha);
-  const double p_mode = std::exp(mode * la - alpha - std::lgamma(mode + 1.0));
-  m = mode;
-  double p_cur = p_mode;
-  while (m < 10000000) {
-    const double p_next = p_cur * (alpha / (double)(m + 1));
-    const double r = alpha / (double)(m + 2);
-    if (p_next <= tw * (1.0 - r)) break;
-    p_cur = p_next;
-    ++m;
-  }
-  m_lower = 0;
-  if (mode > 0) {
-    p_cur = p_mode;
-    for (int L = mode; L > 0; --L) {
-      const double p_prev = p_cur * ((double)L / alpha);
-      const double r = (double)(L - 1) / alpha;
-      if (r < 1.0 && p_prev <= tw * (1.0 - r)) { m_lower = L; break; }
-      p_cur = p_prev;
-    }
-  }
-}
-
-// Poisson weight p_n for the propagation loops, computed incrementally
-// (p_n = p_{n-1} * alpha / n) with an exact exp/lgamma refresh at the first
-// term and every 128 terms to bound round-off. `pn` carries the previous weight.
-inline double poisson_weight_next(int n, int m_lower, double alpha, double la, double pn) {
-  if (n == m_lower || ((n - m_lower) & 127) == 0)
-    return std::exp(n * la - alpha - std::lgamma(n + 1.0));
-  return pn * (alpha / (double)n);
-}
-
-// Upper truncation point for a RELATIVE accuracy requirement: the smallest m >= floor(alpha)
-// whose Poisson upper tail sum_{n>m} p_n is below exp(log_tol), using the bound
-// sum_{n>m} p_n <= p_{m+1} / (1 - alpha/(m+2)) (valid for m + 2 > alpha). Works for any log_tol
-// (e.g. log(1e-250)), unlike poisson_window(), whose 1 - tol test needs tol >~ 1e-15.
-inline int poisson_m_upper(double alpha, double log_tol) {
-  if (!(alpha > 0.0)) return 0;
-  const double la = std::log(alpha);
-  int m = (int)std::floor(alpha);
-  for (;; ++m) {
-    double lp = (m + 1) * la - alpha - std::lgamma(m + 2.0);
-    double lb = lp - std::log1p(-alpha / (m + 2.0));
-    if (lb < log_tol || m > 10000000) return m;
-  }
-}
+// Poisson truncation window / weights / upper truncation point: shared with moveMMPP through the
+// header-only package ctmcCore (ctmcCore/poisson.h), so both packages use exactly the same code.
+using ctmc::poisson_window;
+using ctmc::poisson_weight_next;
+using ctmc::poisson_m_upper;
 
 // The truncated series misses at most 2 * tol (4 * tol with step-adaptive coupling) of probability
 // mass, which can change an observation's predictive probability u by at most trunc_fac * tol * max_j L_ij.
@@ -92,8 +40,9 @@ inline int poisson_m_upper(double alpha, double log_tol) {
 // observations never get probability 0 or a badly underestimated value just because the series was
 // cut short. Ordinary observations (u >= trunc_fac * tol * max L / kTruncRelTol) are not affected;
 // at the switch, -2 log L can change by at most 2 * kTruncRelTol.
-const double kTruncRelTol = 1e-6;
-const double kTruncMinLogTol = -690.0;   // ~ log(1e-300): give up beyond this (u underflows anyway)
+// (kTruncRelTol, kTruncMinLogTol = ~log(1e-300): from ctmcCore/constants.h)
+using ctmc::kTruncRelTol;
+using ctmc::kTruncMinLogTol;
 
 // Validate 0-based segment starts: seg_start[0] == 0, strictly increasing, < N.
 inline void check_seg_start(const arma::uvec& seg_start, arma::uword N) {

@@ -58,6 +58,11 @@ importFrom(Matrix,
   rowSums,
   sparseMatrix
 )
+importFrom(ctmcCore,
+  hess_from_grad,
+  is_col_const,
+  unif_cap
+)
 importFrom(ctmm,uere)
 importFrom(graphics,plot)
 importFrom(igraph,

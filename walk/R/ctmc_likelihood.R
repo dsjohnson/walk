@@ -267,12 +267,7 @@ link_m_code <- function(data_list) match(data_list$link_m, c("soft_plus", "log",
 # residency rate lambda = g_r(eta) and its derivative, as link_fn() in ctmc_grad_joint.cpp
 #' @noRd
 link_r_eval <- function(eta, data_list){
-  switch(data_list$link_r,
-    soft_plus = { a <- data_list$a_r
-      list(f = pmax(0, eta) + log1p(exp(-abs(a*eta)))/a, df = stats::plogis(a*eta)) },
-    log = { f <- exp(pmin(eta, log(.Machine$double.xmax))); list(f = f, df = f) },
-    logit = { s <- stats::plogis(eta); d <- data_list$u_r - data_list$l_r
-      list(f = data_list$l_r + d*s, df = d*s*(1 - s)) })
+  ctmcCore::link_eval(eta, data_list$link_r, a = data_list$a_r, L = data_list$l_r, U = data_list$u_r)
 }
 
 # Can the closed-form limiting distribution of form = "logistic" be used? Needs every edge i -> j
@@ -303,20 +298,13 @@ lim_ud_logistic <- function(par, data_list, grad = FALSE, clip = TRUE){
   b <- par[pm$beta_q_m]
   pot <- if(length(b)) as.vector(Xc %*% b) else rep(0, dl$ns)
   lr <- link_r_eval(as.vector(X_r %*% par[pm$beta_q_r]), dl)
-  lam <- lr$f
   clip_v <- if(clip && !is.null(dl$clip)) dl$clip else 0
-  clipped <- rep(FALSE, dl$ns)
+  if(dl$link_r == "logit") clip_v <- 0          # as load_Q(): no clip with the logit residency link
   from <- dl$from + 1L
-  if(clip_v > 0 && dl$link_r != "logit"){       # as load_Q(): no clip with the logit residency link
-    d <- if(length(b)) as.vector(dl$X_q_m %*% b) else rep(0, length(from))
-    sg <- stats::plogis(d)
-    S <- as.vector(tapply(sg, factor(from, levels = 1:dl$ns), sum)); S[is.na(S)] <- 0
-    clipped <- lam*S > clip_v
-    lam[clipped] <- clip_v / S[clipped]
-  }
-  lu <- pot - log(lam)
-  u <- exp(lu - max(lu)); u <- u/sum(u)
-  out <- list(ud = u, log_potential = pot, lambda = lam)
+  d <- if(clip_v > 0){ if(length(b)) as.vector(dl$X_q_m %*% b) else rep(0, length(from)) } else NULL
+  cf <- ctmcCore::ud_logistic(pot, lr$f, from = from, d = d, clip = clip_v)
+  u <- cf$ud; clipped <- cf$clipped; sg <- cf$sg; S <- cf$S
+  out <- list(ud = u, log_potential = pot, lambda = cf$lambda)
   if(grad){
     kr <- ncol(X_r); km <- length(b)
     G <- matrix(0, dl$ns, kr + km)
@@ -339,12 +327,7 @@ lim_ud_logistic <- function(par, data_list, grad = FALSE, clip = TRUE){
 # length of the uniformization series. Parameters implying a much faster process than the data
 # can support (e.g. bad starting values) would otherwise make one likelihood evaluation run for
 # hours; with the cap the C++ code stops with a "walk_unif_cap" error instead. Older data_list
-# objects without the element get the default.
+# objects without the element get the default. unif_cap() is imported from ctmcCore.
+#' @importFrom ctmcCore unif_cap
 #' @noRd
-unif_cap <- function(data_list){
-  mu <- data_list$max_unif
-  if(is.null(mu)) 1e6 else as.numeric(mu)
-}
-
-#' @noRd
-is_unif_cap_error <- function(e) inherits(e, "error") && grepl("^walk_unif_cap", conditionMessage(e))
+is_unif_cap_error <- function(e) ctmcCore::is_unif_cap_error(e, "walk")

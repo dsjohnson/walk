@@ -1,49 +1,49 @@
 #!/usr/bin/env Rscript
 ###############################################################################
-## Benchmark: walk 'master' vs 'devel' (GitHub, dsjohnson/walk)
+## Benchmark: walk 'master' vs 'ctmcCore' (GitHub, dsjohnson/walk)
 ##
 ## 1. Clones the repository and installs two versions side by side, each in
 ##    its own library (both are called 'walk', so each is run in a separate R
 ##    process with callr):
 ##      master    : https://github.com/dsjohnson/walk   @ master
-##      devel     : https://github.com/dsjohnson/walk   @ devel
+##      ctmcCore     : https://github.com/dsjohnson/walk   @ ctmcCore
 ## 2. Simulates tracks with langevinSSM::simLangevin (exampleCovs, Argos-type
 ##    error ellipses, irregular sampling).
 ## 3. For each grid resolution, in each version:
 ##      * proc_Langevin per animal (master: terra::buffer + mvtnorm::pmvnorm in R;
-##        devel: neighborhood = "buffer" and "disc", 1 and 2 threads), plus
-##        the devel one-call version with id = "id";
+##        ctmcCore: neighborhood = "buffer" and "disc", 1 and 2 threads), plus
+##        the ctmcCore one-call version with id = "id";
 ##      * proc_telem per animal on projected ctmm-style telemetry objects
-##        (master: terra::buffer + mvtnorm::pmvnorm in R; devel: neighborhood =
+##        (master: terra::buffer + mvtnorm::pmvnorm in R; ctmcCore: neighborhood =
 ##        "buffer" and "disc", 1 and 2 threads, per animal and list one-call);
 ##      * make_walk_data + fit_ctmc(fit = FALSE);
 ##      * -2 log-likelihood at several parameter vectors (with p = 0 and p > 0)
 ##        (master: ctmc_n2ll per animal, summed, because master has no joint
-##         likelihood; devel: ctmc_n2ll_joint per animal and in one joint
+##         likelihood; ctmcCore: ctmc_n2ll_joint per animal and in one joint
 ##         call with 1 and 2 threads, plus ctmc_n2ll_grad with p > 0);
 ##      * predict_ctmc at p2 with p = 0 and p > 0 (master: ctmc_predict_arma per
 ##        animal via thin wrapper supplying hij/l_r/u_r omitted by master's
-##        predict_ctmc; devel: predict_ctmc per animal and one joint call with
+##        predict_ctmc; ctmcCore: predict_ctmc per animal and one joint call with
 ##        1 and 2 threads);
-##      * get_lim_ud at p2 (master & devel: form = "mult" with method = "lu";
-##        devel: form = "logistic" with method = "lu" and method = "closed").
-##    The devel version also evaluates its likelihood on master's own L
+##      * get_lim_ud at p2 (master & ctmcCore: form = "mult" with method = "lu";
+##        ctmcCore: form = "logistic" with method = "lu" and method = "closed").
+##    The ctmcCore version also evaluates its likelihood on master's own L
 ##    matrices, which isolates the likelihood code from the proc step.
-## 4. Checks: L (master vs devel buffer) identical sparsity pattern and values
-##    for both proc_Langevin and proc_telem; -2ll master vs devel (buffer) equal
+## 4. Checks: L (master vs ctmcCore buffer) identical sparsity pattern and values
+##    for both proc_Langevin and proc_telem; -2ll master vs ctmcCore (buffer) equal
 ##    to a relative tolerance (both p = 0 and p > 0); joint = sum of per-animal;
-##    predict_ctmc master vs devel and joint vs per-animal (both p = 0 and p > 0);
-##    get_lim_ud master vs devel (mult, lu) and devel logistic (closed vs lu);
+##    predict_ctmc master vs ctmcCore and joint vs per-animal (both p = 0 and p > 0);
+##    get_lim_ud master vs ctmcCore (mult, lu) and ctmcCore logistic (closed vs lu);
 ##    disc vs buffer reported (not expected to be identical: disc also picks up
 ##    the edge cells the polygonised buffer misses).
 ## 5. Optional: full nlminb fit of one animal in both versions (p = 0 and p > 0).
 ##
-## Usage:   Rscript bench_walk_master_vs_devel.R [quick]
-##          or, in an R session: source("bench_walk_master_vs_devel.R")
+## Usage:   Rscript bench_walk_master_vs_ctmcCore.R [quick]
+##          or, in an R session: source("bench_walk_master_vs_ctmcCore.R")
 ##          (set QUICK <- TRUE before source() for the quick run)
 ## Env:     WALKBENCH_OUT  output dir for results and write-up (default: working directory)
 ##          WALKBENCH_DIR  build/scratch dir: clones, libraries (default: <tempdir>/walkbench)
-##          WALK_DEVEL_REPO, WALK_DEVEL_REF   override the devel repo / branch
+##          WALK_ctmcCore_REPO, WALK_ctmcCore_REF   override the ctmcCore repo / branch
 ##          LANGEVIN_TAR   langevinSSM source tarball; only used if langevinSSM is not
 ##                         installed (the installed version is used otherwise)
 ## Output (in the working directory):
@@ -63,8 +63,8 @@ CFG <- list(
   work        = Sys.getenv("WALKBENCH_DIR", file.path(tempdir(), "walkbench")),
   repo        = "https://github.com/dsjohnson/walk.git",
   master_ref  = "origin/master",
-  devel_repo  = Sys.getenv("WALK_DEVEL_REPO", "https://github.com/dsjohnson/walk.git"),
-  devel_ref   = Sys.getenv("WALK_DEVEL_REF", "devel"),
+  ctmcCore_repo  = Sys.getenv("WALK_ctmcCore_REPO", "https://github.com/dsjohnson/walk.git"),
+  ctmcCore_ref   = Sys.getenv("WALK_ctmcCore_REF", "ctmcCore"),
   out         = normalizePath(Sys.getenv("WALKBENCH_OUT", here::here("simulations","results")), mustWork = TRUE),
   langevin_tar = Sys.getenv("LANGEVIN_TAR", ""),
   strip_missing = TRUE,              # drop ctmm / rARPACK from DESCRIPTION/NAMESPACE only if not installed
@@ -82,7 +82,7 @@ CFG <- list(
   nrep        = 3,                    # repeats per timing (median reported)
   rel_tol     = 1e-8,                 # -2ll agreement tolerance (relative)
   L_tol       = 1e-10,                # L agreement tolerance (absolute)
-  pred_tol    = 1e-5,                 # predict_ctmc master-vs-devel tolerance (master has ~3e-6 tail error at eq_prec = 1e-8)
+  pred_tol    = 1e-5,                 # predict_ctmc master-vs-ctmcCore tolerance (master has ~3e-6 tail error at eq_prec = 1e-8)
   ud_tol      = 1e-10,                # get_lim_ud agreement tolerance (absolute)
   p_outlier   = 0.05,                 # outlier probability p > 0 for outlier-mixture checks
   fit_one     = TRUE                  # full fit of animal 1 on the coarsest grid (p = 0 and p > 0)
@@ -136,20 +136,20 @@ prep_src(file.path(src_master, "walk"))
 lib_master <- file.path(CFG$work, "lib_master"); install_to(file.path(src_master, "walk"), lib_master)
 say("master : %s @ master (%s) -> %s", CFG$repo, master_sha, lib_master)
 
-# devel: dsjohnson/walk @ devel, fetched into the same clone as a second remote
+# ctmcCore: dsjohnson/walk @ ctmcCore, fetched into the same clone as a second remote
 remotes <- run("git", c("remote"), wd = repo_dir)
-if (!"devel" %in% remotes) run("git", c("remote", "add", "devel", CFG$devel_repo), wd = repo_dir) else
-  run("git", c("remote", "set-url", "devel", CFG$devel_repo), wd = repo_dir)
-run("git", c("fetch", "-q", "devel", CFG$devel_ref), wd = repo_dir)
-devel_sha <- run("git", c("rev-parse", "--short", "FETCH_HEAD"), wd = repo_dir)
-src_devel <- file.path(CFG$work, "src_devel"); unlink(src_devel, recursive = TRUE)
+if (!"ctmcCore" %in% remotes) run("git", c("remote", "add", "ctmcCore", CFG$ctmcCore_repo), wd = repo_dir) else
+  run("git", c("remote", "set-url", "ctmcCore", CFG$ctmcCore_repo), wd = repo_dir)
+run("git", c("fetch", "-q", "ctmcCore", CFG$ctmcCore_ref), wd = repo_dir)
+ctmcCore_sha <- run("git", c("rev-parse", "--short", "FETCH_HEAD"), wd = repo_dir)
+src_ctmcCore <- file.path(CFG$work, "src_ctmcCore"); unlink(src_ctmcCore, recursive = TRUE)
 run("git", c("worktree", "prune"), wd = repo_dir)
-run("git", c("worktree", "add", "-f", "--detach", src_devel, devel_sha), wd = repo_dir)
-src_devel_pkg <- file.path(src_devel, "walk")
-devel_desc <- sprintf("%s @ %s (%s)", CFG$devel_repo, CFG$devel_ref, devel_sha)
-prep_src(src_devel_pkg)
-lib_devel <- file.path(CFG$work, "lib_devel"); install_to(src_devel_pkg, lib_devel)
-say("devel  : %s -> %s", devel_desc, lib_devel)
+run("git", c("worktree", "add", "-f", "--detach", src_ctmcCore, ctmcCore_sha), wd = repo_dir)
+src_ctmcCore_pkg <- file.path(src_ctmcCore, "walk")
+ctmcCore_desc <- sprintf("%s @ %s (%s)", CFG$ctmcCore_repo, CFG$ctmcCore_ref, ctmcCore_sha)
+prep_src(src_ctmcCore_pkg)
+lib_ctmcCore <- file.path(CFG$work, "lib_ctmcCore"); install_to(src_ctmcCore_pkg, lib_ctmcCore)
+say("ctmcCore  : %s -> %s", ctmcCore_desc, lib_ctmcCore)
 
 ## langevinSSM (simulation only)
 # Use the installed langevinSSM; install from LANGEVIN_TAR into the work dir only if it is missing.
@@ -192,8 +192,8 @@ worker <- function(version, cfg, sim_file, master_file) {
   tmed <- function(expr, n) { e <- substitute(expr); pf <- parent.frame()
   v <- eval(e, pf); tt <- numeric(n); for (k in seq_len(n)) { gc(FALSE); t0 <- Sys.time(); v <- eval(e, pf); tt[k] <- as.numeric(difftime(Sys.time(), t0, units = "secs")) }
   list(value = v, time = median(tt)) }
-  is_devel <- version == "devel"
-  mst <- if (is_devel) readRDS(master_file) else NULL
+  is_ctmcCore <- version == "ctmcCore"
+  mst <- if (is_ctmcCore) readRDS(master_file) else NULL
   # master's predict_ctmc() omits hij, l_r, u_r in its call to ctmc_predict_arma();
   # this thin wrapper mirrors master::predict_ctmc() while supplying those three fields.
   master_predict <- function(fit, wd, trunc_tol = 1e-8) {
@@ -242,14 +242,14 @@ worker <- function(version, cfg, sim_file, master_file) {
     mp <- ctmc_control(q_r = ctmc_model(~1, link = "log"), q_m = ctmc_model(cfg$form_m, link = "log"), norm = FALSE)
     mp_p <- ctmc_control(q_r = ctmc_model(~1, link = "log"), q_m = ctmc_model(cfg$form_m, link = "log"), norm = FALSE, p = TRUE)
     # proc variants
-    variants <- if (is_devel) {
+    variants <- if (is_ctmcCore) {
       do.call(c, lapply(c("buffer", "disc"), function(nb) lapply(cfg$threads, function(th) list(nb = nb, th = th))))
     } else list(list(nb = "buffer", th = 1))
     walkdat <- list()
     for (v in variants) {
       key <- paste0(v$nb, "_t", v$th)
       r <- tmed(lapply(ids, function(i) {
-        if (is_devel) suppressWarnings(proc_Langevin(sub_i(i), covs, neighborhood = v$nb, nthreads = v$th, time_unit = "secs"))
+        if (is_ctmcCore) suppressWarnings(proc_Langevin(sub_i(i), covs, neighborhood = v$nb, nthreads = v$th, time_unit = "secs"))
         else suppressWarnings(proc_Langevin(sub_i(i), covs))
       }), cfg$nrep)
       proc_t[[length(proc_t) + 1]] <- data.frame(version = version, grid = g, cells = terra::ncell(covs),
@@ -258,7 +258,7 @@ worker <- function(version, cfg, sim_file, master_file) {
         Ls[[G]][[v$nb]] <- lapply(r$value, function(z) z$L)
         walkdat[[v$nb]] <- lapply(r$value, function(pd) suppressWarnings(make_walk_data(pd, covs)))
       }
-      if (is_devel) {   # one call for all animals (id column), as used for joint fits
+      if (is_ctmcCore) {   # one call for all animals (id column), as used for joint fits
         rj <- tmed(suppressWarnings(proc_Langevin(s, covs, id = "id", neighborhood = v$nb, nthreads = v$th,
                                                   time_unit = "secs")), cfg$nrep)
         proc_t[[length(proc_t) + 1]] <- data.frame(version = version, grid = g, cells = terra::ncell(covs),
@@ -267,20 +267,20 @@ worker <- function(version, cfg, sim_file, master_file) {
       }
       # proc_telem (same projected grid and Argos error covariances)
       rt <- tmed(lapply(telem_list, function(d) {
-        if (is_devel) suppressWarnings(proc_telem(d, covs_prj, time_unit = "hours", neighborhood = v$nb, nthreads = v$th))
+        if (is_ctmcCore) suppressWarnings(proc_telem(d, covs_prj, time_unit = "hours", neighborhood = v$nb, nthreads = v$th))
         else suppressWarnings(proc_telem(d, covs_prj, time_unit = "hours"))
       }), cfg$nrep)
       telem_t[[length(telem_t) + 1]] <- data.frame(version = version, grid = g, cells = terra::ncell(covs),
                                                    neighborhood = v$nb, threads = v$th, call = "per animal", time = rt$time)
       if (v$th == 1) L_telem[[G]][[v$nb]] <- lapply(rt$value, function(z) z$L)
-      if (is_devel) {
+      if (is_ctmcCore) {
         rtj <- tmed(suppressWarnings(proc_telem(telem_list, covs_prj, time_unit = "hours",
                                                 neighborhood = v$nb, nthreads = v$th)), cfg$nrep)
         telem_t[[length(telem_t) + 1]] <- data.frame(version = version, grid = g, cells = terra::ncell(covs),
                                                      neighborhood = v$nb, threads = v$th, call = "one call (list)", time = rtj$time)
       }
     }
-    if (is_devel) {   # master's own L matrices, evaluated with the devel likelihood
+    if (is_ctmcCore) {   # master's own L matrices, evaluated with the ctmcCore likelihood
       walkdat$mstL <- lapply(seq_along(ids), function(k) {
         pd <- list(L = mst$Ls[[G]]$buffer[[k]], times = data.frame(obs = seq_len(nrow(mst$Ls[[G]]$buffer[[k]])),
                                                                    timestamp = sub_i(ids[k])$date, dt = c(0, diff(sub_i(ids[k])$date))))
@@ -299,12 +299,12 @@ worker <- function(version, cfg, sim_file, master_file) {
         lik_v[[length(lik_v) + 1]] <<- data.frame(version = version, grid = g, par = pn, L_from = L_from, how = how,
                                                   threads = th, n2ll = r$value)
       }
-      if (!is_devel) {
+      if (!is_ctmcCore) {
         add("master buffer", "ctmc_n2ll per animal", 1,
             tmed(sum(vapply(dls$buffer, function(dl) as.numeric(ctmc_n2ll(p, dl)), 0)), cfg$nrep))
       } else {
         for (nb in c("buffer", "disc", "mstL")) {
-          lab <- c(buffer = "devel buffer", disc = "devel disc", mstL = "master buffer")[[nb]]
+          lab <- c(buffer = "ctmcCore buffer", disc = "ctmcCore disc", mstL = "master buffer")[[nb]]
           add(lab, "ctmc_n2ll_joint per animal", 1,
               tmed(sum(vapply(dls[[nb]], function(dl) as.numeric(ctmc_n2ll_joint(p, dl)), 0)), cfg$nrep))
           if (nb != "mstL") for (th in cfg$threads) {
@@ -317,7 +317,7 @@ worker <- function(version, cfg, sim_file, master_file) {
     # predict_ctmc at p2 (all animals)
     p_pred <- pars$p2
     fits_buf <- lapply(dls$buffer, function(dl) list(par = p_pred, data_list = dl))
-    if (!is_devel) {
+    if (!is_ctmcCore) {
       rp <- tmed(lapply(seq_along(ids), function(k) master_predict(fits_buf[[k]], walkdat$buffer[[k]])), cfg$nrep)
       pred_t[[length(pred_t) + 1]] <- data.frame(version = version, grid = g, cells = terra::ncell(covs),
                                                  how = "ctmc_predict_arma per animal", threads = 1, time = rp$time)
@@ -339,7 +339,7 @@ worker <- function(version, cfg, sim_file, master_file) {
     }
     # p > 0 (outlier mixture) checks at p2 + qlogis(cfg$p_outlier): likelihood, gradient, predict_ctmc
     p_out <- c(pars$p2, qlogis(cfg$p_outlier))
-    wd_p_keys <- if (is_devel) c("buffer", "buffer_joint", "mstL") else "buffer"
+    wd_p_keys <- if (is_ctmcCore) c("buffer", "buffer_joint", "mstL") else "buffer"
     dls_p <- lapply(walkdat[wd_p_keys], function(w) {
       one <- function(wd) suppressWarnings(fit_ctmc(
         wd, mp_p,
@@ -354,23 +354,23 @@ worker <- function(version, cfg, sim_file, master_file) {
       lik_p_v[[length(lik_p_v) + 1]] <<- data.frame(version = version, grid = g, L_from = L_from, how = how,
                                                     threads = th, n2ll = r$value)
     }
-    if (!is_devel) {
+    if (!is_ctmcCore) {
       add_p("master buffer", "ctmc_n2ll per animal", 1,
             tmed(sum(vapply(dls_p$buffer, function(dl) as.numeric(ctmc_n2ll(p_out, dl)), 0)), cfg$nrep))
     } else {
       for (nb in c("buffer", "mstL")) {
-        lab <- c(buffer = "devel buffer", mstL = "master buffer")[[nb]]
+        lab <- c(buffer = "ctmcCore buffer", mstL = "master buffer")[[nb]]
         add_p(lab, "ctmc_n2ll_joint per animal", 1,
               tmed(sum(vapply(dls_p[[nb]], function(dl) as.numeric(ctmc_n2ll_joint(p_out, dl)), 0)), cfg$nrep))
       }
       for (th in cfg$threads) {
         dl <- dls_p$buffer_joint; dl$nthreads <- as.integer(th)
-        add_p("devel buffer", "ctmc_n2ll_joint one joint call", th, tmed(as.numeric(ctmc_n2ll_joint(p_out, dl)), cfg$nrep))
-        add_p("devel buffer", "ctmc_n2ll_grad one joint call", th, tmed(as.numeric(ctmc_n2ll_grad(p_out, dl)), cfg$nrep))
+        add_p("ctmcCore buffer", "ctmc_n2ll_joint one joint call", th, tmed(as.numeric(ctmc_n2ll_joint(p_out, dl)), cfg$nrep))
+        add_p("ctmcCore buffer", "ctmc_n2ll_grad one joint call", th, tmed(as.numeric(ctmc_n2ll_grad(p_out, dl)), cfg$nrep))
       }
     }
     fits_buf_p <- lapply(dls_p$buffer, function(dl) list(par = p_out, data_list = dl))
-    if (!is_devel) {
+    if (!is_ctmcCore) {
       rpp <- tmed(lapply(seq_along(ids), function(k) master_predict(fits_buf_p[[k]], walkdat$buffer[[k]])), cfg$nrep)
       pred_p_t[[length(pred_p_t) + 1]] <- data.frame(version = version, grid = g, cells = terra::ncell(covs),
                                                      how = "ctmc_predict_arma per animal", threads = 1, time = rpp$time)
@@ -390,13 +390,13 @@ worker <- function(version, cfg, sim_file, master_file) {
         preds_p[[G]][[paste0("joint_t", th)]] <- rppj$value$local_state_prob
       }
     }
-    # get_lim_ud at p2 (mult LU in both versions; logistic LU and closed-form in devel)
+    # get_lim_ud at p2 (mult LU in both versions; logistic LU and closed-form in ctmcCore)
     fit_mult <- list(par = pars$p2, data_list = dls$buffer[[1]])
     ru_m <- tmed(suppressWarnings(get_lim_ud(fit_mult, method = "lu")), cfg$nrep)
     ud_t[[length(ud_t) + 1]] <- data.frame(version = version, grid = g, cells = terra::ncell(covs),
                                            form = "mult", method = "lu", time = ru_m$time)
     uds[[G]]$mult_lu <- ru_m$value$ud
-    if (is_devel) {
+    if (is_ctmcCore) {
       mp_log <- ctmc_control(form = "logistic", q_r = ctmc_model(~1, link = "log"), q_m = ctmc_model(cfg$form_m))
       dl_log <- suppressWarnings(fit_ctmc(walkdat$buffer[[1]], mp_log,
                                           start = list(beta_q_r = pars$p2[1], beta_q_m = pars$p2[-1]),
@@ -427,7 +427,7 @@ worker <- function(version, cfg, sim_file, master_file) {
     }
   }
   list(version = version, walk = as.character(packageVersion("walk")), path = find.package("walk"),
-       openmp = if (is_devel) walk:::omp_info()$enabled else NA,
+       openmp = if (is_ctmcCore) walk:::omp_info()$enabled else NA,
        proc_t = do.call(rbind, proc_t), telem_t = do.call(rbind, telem_t),
        lik_t = do.call(rbind, lik_t), lik_v = do.call(rbind, lik_v),
        lik_p_t = do.call(rbind, lik_p_t), lik_p_v = do.call(rbind, lik_p_v),
@@ -440,10 +440,10 @@ master_file <- file.path(CFG$work, "master_out.rds")
 M <- callr::r(worker, args = list(version = "master", cfg = CFG, sim_file = sim_file, master_file = NULL),
               libpath = c(lib_master, base_libs), show = TRUE)
 saveRDS(M, master_file)
-say("== Running devel")
-D <- callr::r(worker, args = list(version = "devel", cfg = CFG, sim_file = sim_file, master_file = master_file),
-              libpath = c(lib_devel, base_libs), show = TRUE)
-say("walk loaded from: master %s (%s) | devel %s (%s, OpenMP %s)", M$path, M$walk, D$path, D$walk, D$openmp)
+say("== Running ctmcCore")
+D <- callr::r(worker, args = list(version = "ctmcCore", cfg = CFG, sim_file = sim_file, master_file = master_file),
+              libpath = c(lib_ctmcCore, base_libs), show = TRUE)
+say("walk loaded from: master %s (%s) | ctmcCore %s (%s, OpenMP %s)", M$path, M$walk, D$path, D$walk, D$openmp)
 
 ## ---- 4. Compare -----------------------------------------------------------------
 cmpL <- function(A, B) {   # lists of per-animal sparse L (same dims)
@@ -459,23 +459,23 @@ cmpL <- function(A, B) {   # lists of per-animal sparse L (same dims)
   c(colSums(r[, 1:4, drop = FALSE]), max_abs = max(r[, "max_abs"]), max_abs_all = max(r[, "max_abs_all"]))
 }
 Lc <- do.call(rbind, lapply(names(M$Ls), function(G) rbind(
-  data.frame(grid = G, compare = "master vs devel buffer", t(cmpL(M$Ls[[G]]$buffer, D$Ls[[G]]$buffer))),
-  data.frame(grid = G, compare = "master vs devel disc",   t(cmpL(M$Ls[[G]]$buffer, D$Ls[[G]]$disc))))))
+  data.frame(grid = G, compare = "master vs ctmcCore buffer", t(cmpL(M$Ls[[G]]$buffer, D$Ls[[G]]$buffer))),
+  data.frame(grid = G, compare = "master vs ctmcCore disc",   t(cmpL(M$Ls[[G]]$buffer, D$Ls[[G]]$disc))))))
 Lc$identical_pattern <- Lc$only_a == 0 & Lc$only_b == 0
-Lc$pass <- ifelse(Lc$compare == "master vs devel buffer", Lc$identical_pattern & Lc$max_abs_all <= CFG$L_tol, NA)
+Lc$pass <- ifelse(Lc$compare == "master vs ctmcCore buffer", Lc$identical_pattern & Lc$max_abs_all <= CFG$L_tol, NA)
 
 Lc_telem <- do.call(rbind, lapply(names(M$L_telem), function(G) rbind(
-  data.frame(grid = G, compare = "master vs devel buffer", t(cmpL(M$L_telem[[G]]$buffer, D$L_telem[[G]]$buffer))),
-  data.frame(grid = G, compare = "master vs devel disc",   t(cmpL(M$L_telem[[G]]$buffer, D$L_telem[[G]]$disc))))))
+  data.frame(grid = G, compare = "master vs ctmcCore buffer", t(cmpL(M$L_telem[[G]]$buffer, D$L_telem[[G]]$buffer))),
+  data.frame(grid = G, compare = "master vs ctmcCore disc",   t(cmpL(M$L_telem[[G]]$buffer, D$L_telem[[G]]$disc))))))
 Lc_telem$identical_pattern <- Lc_telem$only_a == 0 & Lc_telem$only_b == 0
-Lc_telem$pass <- ifelse(Lc_telem$compare == "master vs devel buffer",
+Lc_telem$pass <- ifelse(Lc_telem$compare == "master vs ctmcCore buffer",
                         Lc_telem$identical_pattern & Lc_telem$max_abs_all <= CFG$L_tol, NA)
 
 V <- rbind(M$lik_v, D$lik_v)
 ref <- subset(M$lik_v, select = c(grid, par, n2ll)); names(ref)[3] <- "n2ll_master"
 V <- merge(V, ref, by = c("grid", "par"))
 V$abs_diff <- V$n2ll - V$n2ll_master; V$rel_diff <- abs(V$abs_diff) / abs(V$n2ll_master)
-V$expect_equal <- V$L_from %in% c("master buffer", "devel buffer")
+V$expect_equal <- V$L_from %in% c("master buffer", "ctmcCore buffer")
 V$pass <- ifelse(V$expect_equal, V$rel_diff <= CFG$rel_tol, NA)
 
 VP <- rbind(M$lik_p_v, D$lik_p_v)
@@ -515,12 +515,12 @@ max_sp_diff <- function(A, B) {
 PRV <- do.call(rbind, lapply(names(M$preds), function(G) {
   m_st <- do.call(rbind, M$preds[[G]]$per_animal)
   d_st <- do.call(rbind, D$preds[[G]]$per_animal)
-  rows <- list(data.frame(grid = G, compare = "master vs devel (per animal)",
+  rows <- list(data.frame(grid = G, compare = "master vs ctmcCore (per animal)",
                           max_abs = max_sp_diff(m_st, d_st),
                           max_rowsum_err = max(abs(Matrix::rowSums(d_st) - 1))))
   for (th in CFG$threads) {
     dj <- D$preds[[G]][[paste0("joint_t", th)]]
-    rows[[length(rows) + 1]] <- data.frame(grid = G, compare = sprintf("devel joint (%d thr) vs per animal", th),
+    rows[[length(rows) + 1]] <- data.frame(grid = G, compare = sprintf("ctmcCore joint (%d thr) vs per animal", th),
                                            max_abs = max_sp_diff(d_st, dj),
                                            max_rowsum_err = max(abs(Matrix::rowSums(dj) - 1)))
   }
@@ -531,12 +531,12 @@ PRV$pass <- PRV$max_abs <= ifelse(grepl("^master", PRV$compare), CFG$pred_tol, C
 PRVP <- do.call(rbind, lapply(names(M$preds_p), function(G) {
   m_st <- do.call(rbind, M$preds_p[[G]]$per_animal)
   d_st <- do.call(rbind, D$preds_p[[G]]$per_animal)
-  rows <- list(data.frame(grid = G, compare = "master vs devel (per animal)",
+  rows <- list(data.frame(grid = G, compare = "master vs ctmcCore (per animal)",
                           max_abs = max_sp_diff(m_st, d_st),
                           max_rowsum_err = max(abs(Matrix::rowSums(d_st) - 1))))
   for (th in CFG$threads) {
     dj <- D$preds_p[[G]][[paste0("joint_t", th)]]
-    rows[[length(rows) + 1]] <- data.frame(grid = G, compare = sprintf("devel joint (%d thr) vs per animal", th),
+    rows[[length(rows) + 1]] <- data.frame(grid = G, compare = sprintf("ctmcCore joint (%d thr) vs per animal", th),
                                            max_abs = max_sp_diff(d_st, dj),
                                            max_rowsum_err = max(abs(Matrix::rowSums(dj) - 1)))
   }
@@ -552,10 +552,10 @@ ud_ref <- rbind(
 UDT <- merge(UDT, ud_ref, by = c("grid", "form")); UDT$speedup <- UDT$lu_time / UDT$time
 
 UDV <- do.call(rbind, lapply(names(M$uds), function(G) rbind(
-  data.frame(grid = G, compare = "master vs devel (mult, lu)",
+  data.frame(grid = G, compare = "master vs ctmcCore (mult, lu)",
              max_abs = max(abs(M$uds[[G]]$mult_lu - D$uds[[G]]$mult_lu)),
              sum_diff = abs(sum(D$uds[[G]]$mult_lu) - 1)),
-  data.frame(grid = G, compare = "devel logistic (closed vs lu)",
+  data.frame(grid = G, compare = "ctmcCore logistic (closed vs lu)",
              max_abs = max(abs(D$uds[[G]]$logistic_closed - D$uds[[G]]$logistic_lu)),
              sum_diff = abs(sum(D$uds[[G]]$logistic_closed) - 1))
 )))
@@ -581,7 +581,7 @@ if (!is.null(FT)) write.csv(transform(FT, par = sapply(par, function(x) paste(si
                             outf("fit.csv"), row.names = FALSE)
 if (!is.null(FTP)) write.csv(transform(FTP, par = sapply(par, function(x) paste(signif(x, 8), collapse = " "))),
                              outf("fit_p.csv"), row.names = FALSE)
-saveRDS(list(cfg = CFG, master_sha = master_sha, devel = devel_desc, devel_sha = devel_sha,
+saveRDS(list(cfg = CFG, master_sha = master_sha, ctmcCore = ctmcCore_desc, ctmcCore_sha = ctmcCore_sha,
              proc = PT, proc_telem = PT_telem, lik_time = LT, lik_value = V,
              lik_p_time = LTP, lik_p_value = VP,
              L = Lc, L_telem = Lc_telem, predict_time = PRT, predict_compare = PRV,
@@ -594,11 +594,11 @@ op <- options(width = 200, digits = 10)
 pr <- function(title, x) { say("\n== %s", title); o <- capture.output(print(x, row.names = FALSE)); cat(o, sep = "\n"); cat(o, sep = "\n", file = logf, append = TRUE) }
 pr("proc_Langevin time (s, median of nrep; all animals)",
    transform(PT[order(PT$grid, PT$version, PT$neighborhood, PT$threads), ], time = round(time, 3), master_time = round(master_time, 3), speedup = round(speedup, 1)))
-pr("L (proc_Langevin): master vs devel", Lc)
+pr("L (proc_Langevin): master vs ctmcCore", Lc)
 pr("proc_telem time (s, median of nrep; all animals)",
    transform(PT_telem[order(PT_telem$grid, PT_telem$version, PT_telem$neighborhood, PT_telem$threads), ],
              time = round(time, 3), master_time = round(master_time, 3), speedup = round(speedup, 1)))
-pr("L (proc_telem): master vs devel", Lc_telem)
+pr("L (proc_telem): master vs ctmcCore", Lc_telem)
 pr("-2 log-likelihood (summed over animals)",
    transform(V[order(V$grid, V$par, V$version, V$L_from), c("grid", "par", "version", "L_from", "how", "threads", "n2ll", "abs_diff", "rel_diff", "pass")],
              rel_diff = signif(rel_diff, 3), abs_diff = signif(abs_diff, 3)))
@@ -649,16 +649,16 @@ write_report <- function() {
   cells <- setNames(unique(PT[, c("grid", "cells")])$cells, unique(PT[, c("grid", "cells")])$grid)
   gs <- sort(unique(PT$grid), decreasing = TRUE)
   
-  w("# walk master vs devel: benchmark report")
+  w("# walk master vs ctmcCore: benchmark report")
   w("")
-  w("Generated %s by `bench_walk_master_vs_devel.R`%s. Run time %.1f min.", format(Sys.time(), "%Y-%m-%d %H:%M"),
+  w("Generated %s by `bench_walk_master_vs_ctmcCore.R`%s. Run time %.1f min.", format(Sys.time(), "%Y-%m-%d %H:%M"),
     if (QUICK) " (quick mode)" else "", as.numeric(difftime(Sys.time(), t_start, units = "mins")))
   w("")
   w("## Setup")
   w("")
   w("- **master:** %s @ `master` (%s).", CFG$repo, master_sha)
-  w("- **devel:** %s.", devel_desc)
-  w("- **Versions loaded:** walk %s (master) and %s (devel; OpenMP %s). Each ran in its own R process.", M$walk, D$walk, D$openmp)
+  w("- **ctmcCore:** %s.", ctmcCore_desc)
+  w("- **Versions loaded:** walk %s (master) and %s (ctmcCore; OpenMP %s). Each ran in its own R process.", M$walk, D$walk, D$openmp)
   w("- **Simulated data:** langevinSSM %s, `simLangevin` (underdamped, beta = (%s), sigma = %g, gamma = %g) on `exampleCovs`.",
     S$version, paste(CFG$par$beta, collapse = ", "), CFG$par$sigma, CFG$par$gamma)
   w("  - %d animals, %d fixes, subsampled to irregular times (median dt %.3f).", length(unique(S$sim$id)), nrow(S$sim),
@@ -673,27 +673,27 @@ write_report <- function() {
   w("")
   w("## Checks")
   w("")
-  w("- **L (`proc_Langevin`), master vs devel `buffer` (abs tol %g): %s.**", CFG$L_tol, if (ok_L) "PASS" else "FAIL")
-  for (i in which(Lc$compare == "master vs devel buffer"))
+  w("- **L (`proc_Langevin`), master vs ctmcCore `buffer` (abs tol %g): %s.**", CFG$L_tol, if (ok_L) "PASS" else "FAIL")
+  for (i in which(Lc$compare == "master vs ctmcCore buffer"))
     w("  - %s: %d vs %d non-zeros, %d/%d cells only in one version, max abs diff %.3g.", Lc$grid[i], Lc$nnz_a[i], Lc$nnz_b[i],
       Lc$only_a[i], Lc$only_b[i], Lc$max_abs_all[i])
-  w("- **L (`proc_telem`), master vs devel `buffer` (abs tol %g): %s.**", CFG$L_tol, if (ok_Lt) "PASS" else "FAIL")
-  for (i in which(Lc_telem$compare == "master vs devel buffer"))
+  w("- **L (`proc_telem`), master vs ctmcCore `buffer` (abs tol %g): %s.**", CFG$L_tol, if (ok_Lt) "PASS" else "FAIL")
+  for (i in which(Lc_telem$compare == "master vs ctmcCore buffer"))
     w("  - %s: %d vs %d non-zeros, %d/%d cells only in one version, max abs diff %.3g.", Lc_telem$grid[i], Lc_telem$nnz_a[i], Lc_telem$nnz_b[i],
       Lc_telem$only_a[i], Lc_telem$only_b[i], Lc_telem$max_abs_all[i])
-  w("- **−2ll, master vs devel (`buffer` L, and the devel likelihood on master's own L), rel tol %g: %s.**",
+  w("- **−2ll, master vs ctmcCore (`buffer` L, and the ctmcCore likelihood on master's own L), rel tol %g: %s.**",
     CFG$rel_tol, if (ok_V) "PASS" else "FAIL")
-  w("  - Max relative difference %.3g over %d comparisons.", max(V$rel_diff[V$expect_equal]), sum(V$expect_equal & V$version == "devel"))
-  w("- **Joint call vs sum of per-animal values (devel):** max abs diff %.3g.", max(abs(jt$n2ll.x - jt$n2ll.y)))
-  w("- **−2ll with `p = %g` (p2), master vs devel (incl. `ctmc_n2ll_grad`), rel tol %g: %s.**",
+  w("  - Max relative difference %.3g over %d comparisons.", max(V$rel_diff[V$expect_equal]), sum(V$expect_equal & V$version == "ctmcCore"))
+  w("- **Joint call vs sum of per-animal values (ctmcCore):** max abs diff %.3g.", max(abs(jt$n2ll.x - jt$n2ll.y)))
+  w("- **−2ll with `p = %g` (p2), master vs ctmcCore (incl. `ctmc_n2ll_grad`), rel tol %g: %s.**",
     CFG$p_outlier, CFG$rel_tol, if (ok_VP) "PASS" else "FAIL")
   w("  - Max relative difference %.3g over %d comparisons (joint vs per-animal max abs diff %.3g).",
-    max(VP$rel_diff[VP$version == "devel"]), sum(VP$version == "devel"), max(abs(jtp$n2ll.x - jtp$n2ll.y)))
-  w("- **`predict_ctmc` (p2), master vs devel (abs tol %g) and joint vs per-animal (abs tol %g): %s.**",
+    max(VP$rel_diff[VP$version == "ctmcCore"]), sum(VP$version == "ctmcCore"), max(abs(jtp$n2ll.x - jtp$n2ll.y)))
+  w("- **`predict_ctmc` (p2), master vs ctmcCore (abs tol %g) and joint vs per-animal (abs tol %g): %s.**",
     CFG$pred_tol, CFG$L_tol, if (ok_PR) "PASS" else "FAIL")
   for (i in seq_len(nrow(PRV)))
     w("  - %s, %s: max abs diff %.3g (max row-sum err %.3g).", PRV$grid[i], PRV$compare[i], PRV$max_abs[i], PRV$max_rowsum_err[i])
-  w("- **`predict_ctmc` with `p = %g` (p2), master vs devel (abs tol %g) and joint vs per-animal (abs tol %g): %s.**",
+  w("- **`predict_ctmc` with `p = %g` (p2), master vs ctmcCore (abs tol %g) and joint vs per-animal (abs tol %g): %s.**",
     CFG$p_outlier, CFG$pred_tol, CFG$L_tol, if (ok_PRP) "PASS" else "FAIL")
   for (i in seq_len(nrow(PRVP)))
     w("  - %s, %s: max abs diff %.3g (max row-sum err %.3g).", PRVP$grid[i], PRVP$compare[i], PRVP$max_abs[i], PRVP$max_rowsum_err[i])
@@ -702,16 +702,16 @@ write_report <- function() {
     w("  - %s, %s: max abs diff %.3g.", UDV$grid[i], UDV$compare[i], UDV$max_abs[i])
   if (!is.null(FT) && nrow(FT) == 2) {
     w("- **Full fit of animal 1 (`p = 0`)** (%s cells, nlminb, same start):", format(cells[as.character(FT$grid[1])], big.mark = ","))
-    w("  - −2ll: master %.7f, devel %.7f (difference %.3g).", FT$n2ll[1], FT$n2ll[2], FT$n2ll[2] - FT$n2ll[1])
+    w("  - −2ll: master %.7f, ctmcCore %.7f (difference %.3g).", FT$n2ll[1], FT$n2ll[2], FT$n2ll[2] - FT$n2ll[1])
     w("  - Max abs parameter difference %.3g; convergence codes %s.", max(abs(FT$par[[1]] - FT$par[[2]])), paste(FT$convergence, collapse = "/"))
   }
   if (!is.null(FTP) && nrow(FTP) == 2) {
     w("- **Full fit of animal 1 (`p = TRUE`, start `p = %g`)** (%s cells, nlminb, same start):", CFG$p_outlier, format(cells[as.character(FTP$grid[1])], big.mark = ","))
-    w("  - −2ll: master %.7f, devel %.7f (difference %.3g).", FTP$n2ll[1], FTP$n2ll[2], FTP$n2ll[2] - FTP$n2ll[1])
+    w("  - −2ll: master %.7f, ctmcCore %.7f (difference %.3g).", FTP$n2ll[1], FTP$n2ll[2], FTP$n2ll[2] - FTP$n2ll[1])
     w("  - Max abs parameter difference %.3g; convergence codes %s.", max(abs(FTP$par[[1]] - FTP$par[[2]])), paste(FTP$convergence, collapse = "/"))
   }
-  dsc <- Lc[Lc$compare == "master vs devel disc", ]
-  dv <- V[V$L_from == "devel disc", ]
+  dsc <- Lc[Lc$compare == "master vs ctmcCore disc", ]
+  dv <- V[V$L_from == "ctmcCore disc", ]
   w("- **`disc` vs `buffer` (not expected to be identical):**")
   w("  - Extra cells in `disc` that the polygonised buffer misses (`proc_Langevin`): %s.",
     paste(sprintf("%s cells: %d", format(cells[sub("^grid", "", dsc$grid)], big.mark = ",", trim = TRUE), dsc$only_b), collapse = "; "))
@@ -719,11 +719,11 @@ write_report <- function() {
   w("")
   w("## Speed")
   w("")
-  w("Speed-up = master time / devel time (or LU time / closed-form time for `form = \"logistic\"` in `get_lim_ud`). All track times are for all animals together.")
+  w("Speed-up = master time / ctmcCore time (or LU time / closed-form time for `form = \"logistic\"` in `get_lim_ud`). All track times are for all animals together.")
   w("")
   w("### `proc_Langevin`")
   w("")
-  pt <- PT[PT$version == "devel", ]
+  pt <- PT[PT$version == "ctmcCore", ]
   tab <- do.call(rbind, lapply(gs, function(g) {
     d <- pt[pt$grid == g, ]; mv <- PT$master_time[PT$grid == g][1]
     cell <- function(nb, cl, th) { r <- d[d$neighborhood == nb & d$call == cl & d$threads == th, ]
@@ -736,7 +736,7 @@ write_report <- function() {
   L <- c(L, md_tab(tab)); w("")
   w("### `proc_telem`")
   w("")
-  ptt <- PT_telem[PT_telem$version == "devel", ]
+  ptt <- PT_telem[PT_telem$version == "ctmcCore", ]
   tab <- do.call(rbind, lapply(gs, function(g) {
     d <- ptt[ptt$grid == g, ]; mv <- PT_telem$master_time[PT_telem$grid == g][1]
     cell <- function(nb, cl, th) { r <- d[d$neighborhood == nb & d$call == cl & d$threads == th, ]
@@ -749,37 +749,37 @@ write_report <- function() {
   L <- c(L, md_tab(tab)); w("")
   w("### −2 log-likelihood (one evaluation; range over parameter vectors)")
   w("")
-  lt <- LT[LT$version == "devel", ]
+  lt <- LT[LT$version == "ctmcCore", ]
   tab <- do.call(rbind, lapply(gs, function(g) {
     d <- lt[lt$grid == g, ]; mv <- unique(LT[LT$grid == g & LT$version == "master", c("par", "time")])
     cell <- function(Lf, how, th) { r <- d[d$L_from == Lf & d$how == how & d$threads == th, ]
     if (nrow(r)) sprintf("%s s (%s×)", rng(r$time, 3), rng(r$speedup, 0)) else "—" }
     data.frame(cells = format(cells[as.character(g)], big.mark = ","), master = sprintf("%s s", rng(mv$time, 2)),
                `per animal, master's L` = cell("master buffer", "ctmc_n2ll_joint per animal", 1),
-               `per animal, buffer` = cell("devel buffer", "ctmc_n2ll_joint per animal", 1),
-               `joint, 1 thr` = cell("devel buffer", "ctmc_n2ll_joint one joint call", 1),
-               `joint, 2 thr` = cell("devel buffer", "ctmc_n2ll_joint one joint call", max(CFG$threads)),
+               `per animal, buffer` = cell("ctmcCore buffer", "ctmc_n2ll_joint per animal", 1),
+               `joint, 1 thr` = cell("ctmcCore buffer", "ctmc_n2ll_joint one joint call", 1),
+               `joint, 2 thr` = cell("ctmcCore buffer", "ctmc_n2ll_joint one joint call", max(CFG$threads)),
                check.names = FALSE)
   }))
   L <- c(L, md_tab(tab)); w("")
   w("### −2 log-likelihood with `p = %g` (p2, one evaluation, all animals)", CFG$p_outlier)
   w("")
-  ltp <- LTP[LTP$version == "devel", ]
+  ltp <- LTP[LTP$version == "ctmcCore", ]
   tab <- do.call(rbind, lapply(gs, function(g) {
     d <- ltp[ltp$grid == g, ]; mv <- LTP$master_time[LTP$grid == g][1]
     cell <- function(Lf, how, th) { r <- d[d$L_from == Lf & d$how == how & d$threads == th, ]
     if (nrow(r)) sprintf("%.3f s (%.1f×)", r$time, r$speedup) else "—" }
     data.frame(cells = format(cells[as.character(g)], big.mark = ","), master = sprintf("%.2f s", mv),
                `per animal, master's L` = cell("master buffer", "ctmc_n2ll_joint per animal", 1),
-               `joint, 1 thr` = cell("devel buffer", "ctmc_n2ll_joint one joint call", 1),
-               `joint, 2 thr` = cell("devel buffer", "ctmc_n2ll_joint one joint call", max(CFG$threads)),
-               `grad, 2 thr` = cell("devel buffer", "ctmc_n2ll_grad one joint call", max(CFG$threads)),
+               `joint, 1 thr` = cell("ctmcCore buffer", "ctmc_n2ll_joint one joint call", 1),
+               `joint, 2 thr` = cell("ctmcCore buffer", "ctmc_n2ll_joint one joint call", max(CFG$threads)),
+               `grad, 2 thr` = cell("ctmcCore buffer", "ctmc_n2ll_grad one joint call", max(CFG$threads)),
                check.names = FALSE)
   }))
   L <- c(L, md_tab(tab)); w("")
   w("### `predict_ctmc` (p2, all animals)")
   w("")
-  prt <- PRT[PRT$version == "devel", ]
+  prt <- PRT[PRT$version == "ctmcCore", ]
   tab <- do.call(rbind, lapply(gs, function(g) {
     d <- prt[prt$grid == g, ]; mv <- PRT$master_time[PRT$grid == g][1]
     cell <- function(how, th) { r <- d[d$how == how & d$threads == th, ]
@@ -793,7 +793,7 @@ write_report <- function() {
   L <- c(L, md_tab(tab)); w("")
   w("### `predict_ctmc` with `p = %g` (p2, all animals)", CFG$p_outlier)
   w("")
-  prtp <- PRTP[PRTP$version == "devel", ]
+  prtp <- PRTP[PRTP$version == "ctmcCore", ]
   tab <- do.call(rbind, lapply(gs, function(g) {
     d <- prtp[prtp$grid == g, ]; mv <- PRTP$master_time[PRTP$grid == g][1]
     cell <- function(how, th) { r <- d[d$how == how & d$threads == th, ]
@@ -812,27 +812,27 @@ write_report <- function() {
     cell <- function(ver, fm, meth) { r <- d[d$version == ver & d$form == fm & d$method == meth, ]
     if (nrow(r)) sprintf("%.4f s (%.1f×)", r$time, r$speedup) else "—" }
     mv <- d$time[d$version == "master" & d$form == "mult" & d$method == "lu"][1]
-    lv <- d$time[d$version == "devel" & d$form == "logistic" & d$method == "lu"][1]
+    lv <- d$time[d$version == "ctmcCore" & d$form == "logistic" & d$method == "lu"][1]
     data.frame(cells = format(cells[as.character(g)], big.mark = ","),
                `master (mult, lu)` = sprintf("%.4f s", mv),
-               `devel (mult, lu)` = cell("devel", "mult", "lu"),
-               `devel (logistic, lu)` = sprintf("%.4f s", lv),
-               `devel (logistic, closed)` = cell("devel", "logistic", "closed"),
+               `ctmcCore (mult, lu)` = cell("ctmcCore", "mult", "lu"),
+               `ctmcCore (logistic, lu)` = sprintf("%.4f s", lv),
+               `ctmcCore (logistic, closed)` = cell("ctmcCore", "logistic", "closed"),
                check.names = FALSE)
   }))
   L <- c(L, md_tab(tab)); w("")
   if (!is.null(FT) && nrow(FT) == 2)
-    w("**Full fit, animal 1 (`p = 0`):** master %.1f s → devel %.2f s (%.0f×).", FT$time[1], FT$time[2], FT$time[1] / FT$time[2])
+    w("**Full fit, animal 1 (`p = 0`):** master %.1f s → ctmcCore %.2f s (%.0f×).", FT$time[1], FT$time[2], FT$time[1] / FT$time[2])
   if (!is.null(FTP) && nrow(FTP) == 2)
-    w("**Full fit, animal 1 (`p = TRUE`):** master %.1f s → devel %.2f s (%.1f×).", FTP$time[1], FTP$time[2], FTP$time[1] / FTP$time[2])
+    w("**Full fit, animal 1 (`p = TRUE`):** master %.1f s → ctmcCore %.2f s (%.1f×).", FTP$time[1], FTP$time[2], FTP$time[1] / FTP$time[2])
   w("")
   w("## Notes")
   w("")
   w("- **master has no joint likelihood or prediction,** so master figures are per-animal (`ctmc_n2ll` summed; `ctmc_predict_arma` looped per animal).")
-  w("- **`predict_ctmc` on master:** master's `predict_ctmc()` R wrapper omits `hij`, `l_r`, and `u_r` when calling `ctmc_predict_arma()`. The master baseline calls master's `ctmc_predict_arma()` directly with those three arguments supplied from `data_list` (dense forward-backward), while devel runs `predict_ctmc()` (sparse active-set `ctmc_predict_joint_arma`).")
+  w("- **`predict_ctmc` on master:** master's `predict_ctmc()` R wrapper omits `hij`, `l_r`, and `u_r` when calling `ctmc_predict_arma()`. The master baseline calls master's `ctmc_predict_arma()` directly with those three arguments supplied from `data_list` (dense forward-backward), while ctmcCore runs `predict_ctmc()` (sparse active-set `ctmc_predict_joint_arma`).")
   w("- **`proc_telem`:** evaluated on the same simulated tracks assigned a local LAEA projected CRS (meters), converted to EPSG:4326 `telemetry` objects with Argos error covariances (`COV.x.x`, `COV.y.y`, `COV.x.y`).")
-  w("- **`get_lim_ud`:** compares `form = \"mult\"` (`method = \"lu\"`) across master and devel, and on devel compares the new exact closed-form `method = \"closed\"` against `method = \"lu\"` for `form = \"logistic\"`.")
-  w("- **\"per animal, master's L\"** runs the devel likelihood on exactly the inputs master used. It isolates the likelihood code from the `proc_Langevin` step.")
+  w("- **`get_lim_ud`:** compares `form = \"mult\"` (`method = \"lu\"`) across master and ctmcCore, and on ctmcCore compares the new exact closed-form `method = \"closed\"` against `method = \"lu\"` for `form = \"logistic\"`.")
+  w("- **\"per animal, master's L\"** runs the ctmcCore likelihood on exactly the inputs master used. It isolates the likelihood code from the `proc_Langevin` step.")
   w("- **`disc`** uses every cell that touches the exact error circle, while `buffer` uses `terra::buffer` + `terra::cells(touches = TRUE)`. Only `buffer` is expected to match master.")
   if (any(!vapply(c("ctmm", "rARPACK"), requireNamespace, TRUE, quietly = TRUE)))
     w("- **`ctmm`/`rARPACK`:** not installed on this machine, so they were removed from DESCRIPTION/NAMESPACE of both builds before installing.")
@@ -845,25 +845,25 @@ ok_L  <- all(Lc$pass, na.rm = TRUE); ok_Lt <- all(Lc_telem$pass, na.rm = TRUE)
 ok_V  <- all(V$pass, na.rm = TRUE);  ok_VP <- all(VP$pass, na.rm = TRUE)
 ok_PR <- all(PRV$pass, na.rm = TRUE); ok_PRP <- all(PRVP$pass, na.rm = TRUE)
 ok_UD <- all(UDV$pass, na.rm = TRUE)
-say("\nCHECK  L identical (proc_Langevin, master vs devel buffer, tol %g): %s", CFG$L_tol, if (ok_L) "PASS" else "FAIL")
-say("CHECK  L identical (proc_telem,    master vs devel buffer, tol %g): %s", CFG$L_tol, if (ok_Lt) "PASS" else "FAIL")
-say("CHECK  -2ll equal (master vs devel, buffer / master L, rel tol %g): %s  (max rel diff %.3g)",
+say("\nCHECK  L identical (proc_Langevin, master vs ctmcCore buffer, tol %g): %s", CFG$L_tol, if (ok_L) "PASS" else "FAIL")
+say("CHECK  L identical (proc_telem,    master vs ctmcCore buffer, tol %g): %s", CFG$L_tol, if (ok_Lt) "PASS" else "FAIL")
+say("CHECK  -2ll equal (master vs ctmcCore, buffer / master L, rel tol %g): %s  (max rel diff %.3g)",
     CFG$rel_tol, if (ok_V) "PASS" else "FAIL", max(V$rel_diff[V$expect_equal]))
-jt <- merge(subset(V, version == "devel" & how == "ctmc_n2ll_joint per animal", c(grid, par, L_from, n2ll)),
-            subset(V, version == "devel" & how == "ctmc_n2ll_joint one joint call", c(grid, par, L_from, threads, n2ll)),
+jt <- merge(subset(V, version == "ctmcCore" & how == "ctmc_n2ll_joint per animal", c(grid, par, L_from, n2ll)),
+            subset(V, version == "ctmcCore" & how == "ctmc_n2ll_joint one joint call", c(grid, par, L_from, threads, n2ll)),
             by = c("grid", "par", "L_from"))
-say("CHECK  joint call = sum of per-animal (devel): max abs diff %.3g", max(abs(jt$n2ll.x - jt$n2ll.y)))
-jtp <- merge(subset(VP, version == "devel" & how == "ctmc_n2ll_joint per animal", c(grid, L_from, n2ll)),
-             subset(VP, version == "devel" & how == "ctmc_n2ll_joint one joint call", c(grid, L_from, threads, n2ll)),
+say("CHECK  joint call = sum of per-animal (ctmcCore): max abs diff %.3g", max(abs(jt$n2ll.x - jt$n2ll.y)))
+jtp <- merge(subset(VP, version == "ctmcCore" & how == "ctmc_n2ll_joint per animal", c(grid, L_from, n2ll)),
+             subset(VP, version == "ctmcCore" & how == "ctmc_n2ll_joint one joint call", c(grid, L_from, threads, n2ll)),
              by = c("grid", "L_from"))
-say("CHECK  -2ll with p = %g equal (master vs devel incl. grad, rel tol %g): %s  (max rel diff %.3g; joint vs per-animal %.3g)",
+say("CHECK  -2ll with p = %g equal (master vs ctmcCore incl. grad, rel tol %g): %s  (max rel diff %.3g; joint vs per-animal %.3g)",
     CFG$p_outlier, CFG$rel_tol, if (ok_VP) "PASS" else "FAIL",
-    max(VP$rel_diff[VP$version == "devel"]), max(abs(jtp$n2ll.x - jtp$n2ll.y)))
-say("CHECK  predict_ctmc (master vs devel tol %g, joint vs per-animal tol %g): %s  (max abs diff %.3g)",
+    max(VP$rel_diff[VP$version == "ctmcCore"]), max(abs(jtp$n2ll.x - jtp$n2ll.y)))
+say("CHECK  predict_ctmc (master vs ctmcCore tol %g, joint vs per-animal tol %g): %s  (max abs diff %.3g)",
     CFG$pred_tol, CFG$L_tol, if (ok_PR) "PASS" else "FAIL", max(PRV$max_abs))
-say("CHECK  predict_ctmc with p = %g (master vs devel tol %g, joint vs per-animal tol %g): %s  (max abs diff %.3g)",
+say("CHECK  predict_ctmc with p = %g (master vs ctmcCore tol %g, joint vs per-animal tol %g): %s  (max abs diff %.3g)",
     CFG$p_outlier, CFG$pred_tol, CFG$L_tol, if (ok_PRP) "PASS" else "FAIL", max(PRVP$max_abs))
-say("CHECK  get_lim_ud (mult master vs devel & logistic closed vs lu, tol %g): %s  (max abs diff %.3g)",
+say("CHECK  get_lim_ud (mult master vs ctmcCore & logistic closed vs lu, tol %g): %s  (max abs diff %.3g)",
     CFG$ud_tol, if (ok_UD) "PASS" else "FAIL", max(UDV$max_abs))
 write_report()
 say("Results and write-up (walkbench_report.md) written to %s", res_dir)

@@ -63,7 +63,7 @@ get_Q <- function(fit, clip=TRUE, sparse=TRUE){
 #' @seealso \code{\link{plot.ctmc_ud}}, \code{\link{print.ctmc_ud}}
 #' @author Devin S. Johnson
 #' @export
-get_lim_ud <- function(fit=NULL, hpd=NULL, clip=TRUE, method=NULL,...){
+get_lim_ud <- function(fit=NULL, hpd=NULL, clip=TRUE, method=NULL){
   
   if(is.null(method)) method <- if(ud_closed_ok(fit$data_list)) "closed" else "lu"
   if(method=="closed"){
@@ -80,36 +80,12 @@ get_lim_ud <- function(fit=NULL, hpd=NULL, clip=TRUE, method=NULL,...){
   # Deflation: pi Q = 0  <=>  t(Q) pi = 0. Fix pi_k = 1 for the state with the largest exit rate and
   # solve the remaining equations; the (n-1)x(n-1) principal submatrix of an irreducible generator
   # is nonsingular (the old U[n,n] = 1 LU trick failed with 'near-singular A' on some grids).
-  tQ <- methods::as(Matrix::t(Q), "CsparseMatrix")
-  k <- which.max(abs(Matrix::diag(tQ)))
-  ud <- numeric(nrow(tQ))
-  ud[-k] <- as.numeric(Matrix::solve(tQ[-k, -k, drop = FALSE], -as.numeric(tQ[-k, k])))
-  ud[k] <- 1
-  ud <- ud/sum(ud)
-  ud <- pmax(0,ud)
-  ud <- ud/sum(ud)
+  ud <- ctmcCore::stat_dist_deflate(Q)
   lim_ud_finish(ud, fit, hpd)
 }
 
 # attach the cell map and the HPD columns (shared by all methods of get_lim_ud())
 #' @noRd
 lim_ud_finish <- function(ud, fit, hpd){
-  ud <- cbind(fit$data_list$cell_map, ud = ud)
-  if(!is.null(hpd)){
-    hpd <- round(hpd*100,0)
-    ud <- ud[order(ud$ud, decreasing=TRUE),]
-    val <- cumsum(ud$ud)
-    hpd_df <- NULL
-    for(i in seq_along(hpd)){
-      col_i <- ud$ud
-      col_i[val>hpd[i]/100] <- NA
-      hpd_df <- cbind(hpd_df, col_i)
-    }
-    colnames(hpd_df) <- paste0("hpd_",hpd)
-    ud <- cbind(ud, hpd_df)
-    ud <- ud[order(ud$cellx),]
-  }
-  rownames(ud) <- NULL
-  class(ud) <- c("ctmc_ud", "data.frame")
-  return(ud)
+  ctmcCore::ud_table(ud, fit$data_list$cell_map, hpd, class = "ctmc_ud")
 }

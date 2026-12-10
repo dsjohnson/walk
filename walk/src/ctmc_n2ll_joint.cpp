@@ -41,24 +41,11 @@
 
 namespace {
 
-// User interrupts: only the thread that runs R (OpenMP thread 0, or the only thread) asks R
-// whether Ctrl-C / Esc was pressed (inside R_ToplevelExec, so R never longjmps out of C++ code);
-// it then sets 'abort', which every thread polls and stops at.
-void chk_int_fn(void*) { R_CheckUserInterrupt(); }
-inline bool user_interrupt() { return R_ToplevelExec(chk_int_fn, NULL) == FALSE; }
-
-struct Ctl {
-  volatile int* abort;
-  bool main;               // this thread may call R (check for interrupts)
-  inline bool stop() { if (main && !*abort && user_interrupt()) *abort = 1; return *abort != 0; }
-  double max_at;           // cap on alpha * dt (expected uniformized jumps) per step; <= 0: none
-  volatile int* over;      // set when a step exceeds max_at (then abort is set too)
-  double* over_at;         // the offending alpha * dt (for the error message)
-  inline bool cap(double a) {
-    if (max_at > 0.0 && a > max_at) { if (!*over) *over_at = a; *over = 1; *abort = 1; return true; }
-    return false;
-  }
-};
+// User interrupts and the max_unif cap: ctmc::Ctl (ctmcCore/control.h, shared with moveMMPP).
+// Only the thread that runs R (OpenMP thread 0, or the only thread) asks R whether Ctrl-C / Esc
+// was pressed (inside R_ToplevelExec, so R never longjmps out of C++ code); it then sets 'abort',
+// which every thread polls and stops at.
+using Ctl = ctmc::Ctl;
 
 struct Workspace {
   std::vector<double> vc, vn, res;          // current, next, accumulated
@@ -74,7 +61,7 @@ struct Workspace {
 };
 
 // relative accuracy required of each observation's predictive probability when mass is dropped
-const double kDropRelTol = 1e-6;
+using ctmc::kDropRelTol;   // ctmcCore/constants.h
 // Mass dropped at an EARLIER step can matter later: an Argos fix with a large error ellipse keeps
 // almost all of the prediction, so dropping its far tail passes the per-step test, but a precise
 // fix minutes later may lie exactly in that tail. Each step therefore records the (normalised)
@@ -82,8 +69,8 @@ const double kDropRelTol = 1e-6;
 // a_j = 2 wmax_j / u_j; an observation i is accepted only if the error carried from the last
 // kLookback steps, sum_j e_j prod_{l>j} a_l, times wmax_i is below kCarryRelTol * u_i. Otherwise the
 // steps since the earliest contributing one are recomputed with drop = 0.
-const int kLookback = 4;
-const double kCarryRelTol = 1e-4;
+using ctmc::kLookback;   // ctmcCore/constants.h
+using ctmc::kCarryRelTol;   // ctmcCore/constants.h
 struct Ckpt {
   arma::uword step;                 // observation index whose propagation starts from this state
   std::vector<arma::uword> idx;     // phi before that step

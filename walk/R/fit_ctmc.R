@@ -380,16 +380,10 @@ fit_ctmc <- function(walk_data,
   
 }
 
-# Hessian by central differences of an exact gradient (symmetrised); step 1e-4 * max(|x|, 1)
-#' @noRd
-hess_from_grad <- function(gfun, x, eps = 1e-4){
-  n <- length(x); H <- matrix(0, n, n)
-  for(k in seq_len(n)){
-    h <- eps * max(abs(x[k]), 1); e <- numeric(n); e[k] <- h
-    H[, k] <- (gfun(x + e) - gfun(x - e)) / (2 * h)
-  }
-  (H + t(H)) / 2
-}
+# Hessian by central differences of an exact gradient (symmetrised; step 1e-4 * max(|x|, 1)):
+# hess_from_grad() from ctmcCore
+#' @importFrom ctmcCore hess_from_grad
+NULL
 
 # Rate guard used by fit_ctmc(): returns a function g(par) that is TRUE (reject) if the
 # uniformization rate at 'par' exceeds 'factor' times the largest rate at a point accepted so
