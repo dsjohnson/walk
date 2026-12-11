@@ -30,6 +30,7 @@ Imports:
     ctmcCore
 Suggests:
     testthat (>= 3.0.0)
+Remotes: bmcclintock/ctmcCore
 Config/testthat/edition: 3
 LinkingTo: 
     ctmcCore,
