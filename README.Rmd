@@ -2,6 +2,8 @@
 output:
   github_document:
     html_preview: false
+    hard_line_breaks: false
+    pandoc_args: ["--wrap=none"]
 ---
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
@@ -35,8 +37,8 @@ knitr::opts_chunk$set(
 * **Direct telemetry error integration:** Converts `ctmm` telemetry objects (`proc_telem()`) or `langevinSSM` data (`proc_Langevin()`) into sparse cell-level observation likelihoods by integrating bivariate normal error ellipses over raster cells in C++.
 * **Hard spatial barriers:** Accounts for complex movement barriers (e.g., islands, coastlines, fenced boundaries) by excluding masked cells (`set_barrier_mask()`) from the CTMC state space.
 * **Three movement rate parameterizations (`ctmc_control()`):**
-  * **`form = "logistic"` (Reversible Barker process):** Transition rates $q_{ij} = \lambda_i \, \text{logistic}\!\big((\mathbf{x}_j - \mathbf{x}_i)^\top \boldsymbol{\beta}\big)$ yield an exact, closed-form limiting utilization distribution $u_i \propto \exp(\mathbf{x}_i^\top \boldsymbol{\beta}) / \lambda_i$ (`lim_ud_logistic()`, `get_lim_ud()`), directly connecting fine-scale movement to resource selection and predictive space use.
-  * **`form = "mult"` (Multiplicative residency $\times$ movement):** General CTMC rates $q_{ij} = r_i \, m_{ij}$ (or normalized transition probabilities $r_i \, m_{ij} / \sum_{k \in \mathcal{N}_i} m_{ik}$ with `norm = TRUE`), supporting `"log"`, `"soft_plus"`, and bounded `"logit"` links.
+  * **`form = "logistic"` (Reversible Barker process):** Transition rates $q_{ij} = \lambda_i \, \mathrm{logistic}((x_j - x_i)^\top \beta)$ yield an exact, closed-form limiting utilization distribution $u_i \propto \exp(x_i^\top \beta) / \lambda_i$ (`lim_ud_logistic()`, `get_lim_ud()`), directly connecting fine-scale movement to resource selection and predictive space use.
+  * **`form = "mult"` (Multiplicative residency × movement):** General CTMC rates $q_{ij} = r_i \, m_{ij}$ (or normalized transition probabilities $r_i \, m_{ij} / \sum_{k \in N_i} m_{ik}$ with `norm = TRUE`), supporting `"log"`, `"soft_plus"`, and bounded `"logit"` links.
   * **`form = "sde"` (Discretized Langevin diffusion):** Grid approximation to Langevin diffusion with hard-plus or smooth soft-plus (`sde_a`) drift along habitat gradients.
 * **Fast C++ inference & smoothing:** Exact forward-mode analytic gradients (`ctmc_n2ll_grad()`) with step-adaptive uniformization, joint multi-individual/multi-segment fitting (`fit_ctmc()`), and sparse forward-backward trajectory reconstruction (`predict_ctmc()`) with OpenMP support.
 

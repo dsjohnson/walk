@@ -5,57 +5,25 @@
 
 <!-- badges: start -->
 
-[![walk status
-badge](https://dsjohnson.r-universe.dev/badges/walk)](https://dsjohnson.r-universe.dev/walk)
-[![License:
-CC0](https://img.shields.io/badge/License-CC0_1.0-lightgrey.svg)](https://creativecommons.org/publicdomain/zero/1.0/)
-<!-- badges: end -->
+[![walk status badge](https://dsjohnson.r-universe.dev/badges/walk)](https://dsjohnson.r-universe.dev/walk) [![License: CC0](https://img.shields.io/badge/License-CC0_1.0-lightgrey.svg)](https://creativecommons.org/publicdomain/zero/1.0/) <!-- badges: end -->
 
-`walk` fits continuous-time Markov chain (CTMC) animal movement and
-space-use models directly to noisy animal telemetry data (GPS or Argos)
-over gridded `terra::SpatRaster` landscapes. Rather than relying on
-track imputation or discrete-time approximations, `walk` formulates the
-CTMC on the raster graph as a sparse hidden Markov model (HMM) and
-evaluates the exact continuous-time likelihood in C++.
+`walk` fits continuous-time Markov chain (CTMC) animal movement and space-use models directly to noisy animal telemetry data (GPS or Argos) over gridded `terra::SpatRaster` landscapes. Rather than relying on track imputation or discrete-time approximations, `walk` formulates the CTMC on the raster graph as a sparse hidden Markov model (HMM) and evaluates the exact continuous-time likelihood in C++.
 
 ## Key Features
 
-- **Direct telemetry error integration:** Converts `ctmm` telemetry
-  objects (`proc_telem()`) or `langevinSSM` data (`proc_Langevin()`)
-  into sparse cell-level observation likelihoods by integrating
-  bivariate normal error ellipses over raster cells in C++.
-- **Hard spatial barriers:** Accounts for complex movement barriers
-  (e.g., islands, coastlines, fenced boundaries) by excluding masked
-  cells (`set_barrier_mask()`) from the CTMC state space.
+- **Direct telemetry error integration:** Converts `ctmm` telemetry objects (`proc_telem()`) or `langevinSSM` data (`proc_Langevin()`) into sparse cell-level observation likelihoods by integrating bivariate normal error ellipses over raster cells in C++.
+- **Hard spatial barriers:** Accounts for complex movement barriers (e.g., islands, coastlines, fenced boundaries) by excluding masked cells (`set_barrier_mask()`) from the CTMC state space.
 - **Three movement rate parameterizations (`ctmc_control()`):**
-  - **`form = "logistic"` (Reversible Barker process):** Transition
-    rates
-    $q_{ij} = \lambda_i \, \text{logistic}\!\big((\mathbf{x}_j - \mathbf{x}_i)^\top \boldsymbol{\beta}\big)$
-    yield an exact, closed-form limiting utilization distribution
-    $u_i \propto \exp(\mathbf{x}_i^\top \boldsymbol{\beta}) / \lambda_i$
-    (`lim_ud_logistic()`, `get_lim_ud()`), directly connecting
-    fine-scale movement to resource selection and predictive space use.
-  - **`form = "mult"` (Multiplicative residency $\times$ movement):**
-    General CTMC rates $q_{ij} = r_i \, m_{ij}$ (or normalized
-    transition probabilities
-    $r_i \, m_{ij} / \sum_{k \in \mathcal{N}_i} m_{ik}$ with
-    `norm = TRUE`), supporting `"log"`, `"soft_plus"`, and bounded
-    `"logit"` links.
-  - **`form = "sde"` (Discretized Langevin diffusion):** Grid
-    approximation to Langevin diffusion with hard-plus or smooth
-    soft-plus (`sde_a`) drift along habitat gradients.
-- **Fast C++ inference & smoothing:** Exact forward-mode analytic
-  gradients (`ctmc_n2ll_grad()`) with step-adaptive uniformization,
-  joint multi-individual/multi-segment fitting (`fit_ctmc()`), and
-  sparse forward-backward trajectory reconstruction (`predict_ctmc()`)
-  with OpenMP support.
+  - **`form = "logistic"` (Reversible Barker process):** Transition rates $q_{ij} = \lambda_i \, \mathrm{logistic}((x_j - x_i)^\top \beta)$ yield an exact, closed-form limiting utilization distribution $u_i \propto \exp(x_i^\top \beta) / \lambda_i$ (`lim_ud_logistic()`, `get_lim_ud()`), directly connecting fine-scale movement to resource selection and predictive space use.
+  - **`form = "mult"` (Multiplicative residency × movement):** General CTMC rates $q_{ij} = r_i \, m_{ij}$ (or normalized transition probabilities $r_i \, m_{ij} / \sum_{k \in N_i} m_{ik}$ with `norm = TRUE`), supporting `"log"`, `"soft_plus"`, and bounded `"logit"` links.
+  - **`form = "sde"` (Discretized Langevin diffusion):** Grid approximation to Langevin diffusion with hard-plus or smooth soft-plus (`sde_a`) drift along habitat gradients.
+- **Fast C++ inference & smoothing:** Exact forward-mode analytic gradients (`ctmc_n2ll_grad()`) with step-adaptive uniformization, joint multi-individual/multi-segment fitting (`fit_ctmc()`), and sparse forward-backward trajectory reconstruction (`predict_ctmc()`) with OpenMP support.
 
 ## Installation
 
 ### R-Universe (Recommended)
 
-Pre-compiled binaries for Windows and macOS (alongside required
-dependencies) can be installed directly from R-Universe:
+Pre-compiled binaries for Windows and macOS (alongside required dependencies) can be installed directly from R-Universe:
 
 ``` r
 install.packages(
@@ -68,8 +36,7 @@ install.packages(
 )
 ```
 
-To compile from source via R-Universe (requires a C++ toolchain such as
-Rtools on Windows or Xcode Command Line Tools on macOS):
+To compile from source via R-Universe (requires a C++ toolchain such as Rtools on Windows or Xcode Command Line Tools on macOS):
 
 ``` r
 install.packages(
@@ -85,8 +52,7 @@ install.packages(
 
 ### GitHub
 
-To install the development version from the `walk/` package subdirectory
-on GitHub (requires a C++ compiler):
+To install the development version from the `walk/` package subdirectory on GitHub (requires a C++ compiler):
 
 ``` r
 # install.packages("remotes")
@@ -95,19 +61,11 @@ remotes::install_github("dsjohnson/walk/walk")
 
 ## Worked Example: Simulated Movement Around a Barrier
 
-The example below demonstrates a complete `walk` analysis: building a
-covariate landscape with an impassable barrier, simulating noisy GPS
-tracks for multiple individuals from a reversible logistic CTMC, fitting
-the joint HMM, recovering the limiting utilization distribution (UD),
-and reconstructing continuous-time movement paths.
+The example below demonstrates a complete `walk` analysis: building a covariate landscape with an impassable barrier, simulating noisy GPS tracks for multiple individuals from a reversible logistic CTMC, fitting the joint HMM, recovering the limiting utilization distribution (UD), and reconstructing continuous-time movement paths.
 
 ### 1. Create a Habitat Landscape and Barrier Mask
 
-We construct a projected $1 \times 1\text{ km}$ raster grid
-($50\text{ m}$ cells, UTM Zone 4N) with two standardized spatial
-covariates—`forage` (driving directional movement preference) and
-`roughness` (driving local residency time)—separated by an impassable
-central island polygon masked with `set_barrier_mask()`.
+We construct a projected $1 \times 1\text{ km}$ raster grid ($50\text{ m}$ cells, UTM Zone 4N) with two standardized spatial covariates—`forage` (driving directional movement preference) and `roughness` (driving local residency time)—separated by an impassable central island polygon masked with `set_barrier_mask()`.
 
 ``` r
 library(walk)
@@ -164,13 +122,7 @@ Under the reversible `"logistic"` model with a log residency link:
 
 $$q_{ij} = \frac{\exp(\alpha_0 + \alpha_1 \, \text{roughness}_i)}{1 + \exp\!\big(-\beta_1 (\text{forage}_j - \text{forage}_i)\big)}, \qquad u_i \propto \exp(\beta_1 \, \text{forage}_i - \alpha_1 \, \text{roughness}_i).$$
 
-Positive $\beta_1$ directs movement up gradients of `forage`, while
-negative $\alpha_1$ slows movement (increases residence time) in
-high-`roughness` cells. We extract the exact generator $\mathbf{Q}$ and
-stationary UD from `walk`, simulate continuous-time trajectories for
-three animals sampled every 30 minutes over 60 hours, add bivariate
-normal GPS error, and build the `walk_ddl` design object via
-`proc_telem()` and `make_walk_data()`.
+Positive $\beta_1$ directs movement up gradients of `forage`, while negative $\alpha_1$ slows movement (increases residence time) in high-`roughness` cells. We extract the exact generator $\mathbf{Q}$ and stationary UD from `walk`, simulate continuous-time trajectories for three animals sampled every 30 minutes over 60 hours, add bivariate normal GPS error, and build the `walk_ddl` design object via `proc_telem()` and `make_walk_data()`.
 
 ``` r
 true_par <- list(beta_q_r = c(0.7, -0.4), beta_q_m = 1.1)
@@ -269,11 +221,7 @@ plot(walk_data, col = "forage") +
 
 ### 3. Fit the Joint CTMC Movement Model
 
-`fit_ctmc()` jointly optimizes the shared movement and residency
-parameters across all individuals using the exact forward-mode analytic
-gradient and computes the Hessian-based variance-covariance matrix.
-Standard extractor methods (`summary()`, `coef()`, `vcov()`,
-`confint()`, `logLik()`, `AIC()`) are provided.
+`fit_ctmc()` jointly optimizes the shared movement and residency parameters across all individuals using the exact forward-mode analytic gradient and computes the Hessian-based variance-covariance matrix. Standard extractor methods (`summary()`, `coef()`, `vcov()`, `confint()`, `logLik()`, `AIC()`) are provided.
 
 ``` r
 fit <- fit_ctmc(walk_data, model_parameters = ctrl)
@@ -318,10 +266,7 @@ round(
 
 ### 4. Limiting Utilization Distribution and Residence Time
 
-`get_lim_ud()` computes the predictive stationary utilization
-distribution (using the closed-form solution automatically for symmetric
-`"logistic"` models, or sparse LU deflation for general models) along
-with optional highest probability density (HPD) regions.
+`get_lim_ud()` computes the predictive stationary utilization distribution (using the closed-form solution automatically for symmetric `"logistic"` models, or sparse LU deflation for general models) along with optional highest probability density (HPD) regions.
 
 ``` r
 ud <- get_lim_ud(fit, hpd = c(0.5, 0.95))
@@ -357,8 +302,7 @@ plot(fit, what = "ud") +
 
 <img src="figures/README-plot-ud-1.png" alt="" width="100%" style="display: block; margin: auto;" />
 
-`plot.ctmc_fit()` can also map expected cell residence times
-($-1 / Q_{ii}$) or total cell leaving rates ($-Q_{ii}$):
+`plot.ctmc_fit()` can also map expected cell residence times ($-1 / Q_{ii}$) or total cell leaving rates ($-Q_{ii}$):
 
 ``` r
 plot(fit, what = "residence") +
@@ -369,10 +313,7 @@ plot(fit, what = "residence") +
 
 ### 5. Continuous-Time Path Reconstruction
 
-`predict_ctmc()` runs the sparse forward-backward smoother across
-observed and user-supplied auxiliary timestamps (`aux_timestamp`),
-returning posterior cell occupancy probabilities at every time step
-while respecting impassable barriers.
+`predict_ctmc()` runs the sparse forward-backward smoother across observed and user-supplied auxiliary timestamps (`aux_timestamp`), returning posterior cell occupancy probabilities at every time step while respecting impassable barriers.
 
 ``` r
 # Reconstruct state probabilities on a 10-minute grid
@@ -412,9 +353,7 @@ plot(pred, id = "tag_1", time_range = t_win, prob = "max", obs = obs_sub) +
 
 <img src="figures/README-predict-paths-1.png" alt="" width="100%" style="display: block; margin: auto;" />
 
-Overlaying all reconstructed individual tracks onto the log-transformed
-limiting UD surface illustrates how short-term movement trajectories
-align with long-term predicted space use:
+Overlaying all reconstructed individual tracks onto the log-transformed limiting UD surface illustrates how short-term movement trajectories align with long-term predicted space use:
 
 ``` r
 plot(pred, bg = ud, bg_trans = "log", zoom = FALSE) +
@@ -434,19 +373,10 @@ plot(pred, bg = ud, bg_trans = "log", zoom = FALSE) +
 | **5. Inference & UDs** | `summary()`, `confint()`, `get_Q()`, `get_lim_ud()`, `bc_raster()` | Inspect parameter tables, extract sparse rate matrices, and compute limiting UDs and HPD regions. |
 | **6. Path smoothing** | `predict_ctmc()`, `plot()` | Reconstruct posterior location distributions at arbitrary timestamps and visualize paths and surfaces. |
 
-For an additional real-data application using archival tag data, see
-[`examples/pacific_cod/`](examples/pacific_cod).
+For an additional real-data application using archival tag data, see [`examples/pacific_cod/`](examples/pacific_cod).
 
 ## Disclaimer
 
 <img src="logo/noaa_fisheries.png" alt="NOAA Fisheries" width="160" />
 
-*This software package is developed and maintained by scientists at the
-NOAA Fisheries Pacific Islands Fisheries Science Center and should be
-considered a fundamental research communication. The recommendations and
-conclusions presented here are those of the authors and this software
-should not be construed as official communication by NMFS, NOAA, or the
-U.S. Dept. of Commerce. In addition, reference to trade names does not
-imply endorsement by the National Marine Fisheries Service, NOAA. While
-the best efforts have been made to insure the highest quality, tools
-such as this are under constant development and are subject to change.*
+*This software package is developed and maintained by scientists at the NOAA Fisheries Pacific Islands Fisheries Science Center and should be considered a fundamental research communication. The recommendations and conclusions presented here are those of the authors and this software should not be construed as official communication by NMFS, NOAA, or the U.S. Dept. of Commerce. In addition, reference to trade names does not imply endorsement by the National Marine Fisheries Service, NOAA. While the best efforts have been made to insure the highest quality, tools such as this are under constant development and are subject to change.*
