@@ -1,7 +1,7 @@
 Package: walk
 Title: Model Animal Movement With Continuous-Time Markov Chains
-Version: 0.0.2.9003
-Date: December 9, 2026
+Version: 0.1.9001
+Date: December 17, 2026
 Authors@R: 
     c(
     person("Devin S.", "Johnson", email="devin.johnson@noaa.gov", role = c("aut", "cre")),
@@ -39,4 +39,4 @@ LinkingTo:
 NeedsCompilation: yes
 Depends: 
     R (>= 4.1.0)
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.2
