@@ -25,6 +25,14 @@ knitr::opts_chunk$set(
 
 # walk: Model Animal Movement With Continuous-Time Markov Chains
 
+```{=html}
+<p align="center">
+  <img src="logo/walk_logo.png" height="250" align="middle"/> 
+  &nbsp; &nbsp; &nbsp; &nbsp;
+  <img src="logo/noaa_fisheries.png" height="175" align="middle"/>
+</p>
+```
+
 <!-- badges: start -->
 [![walk status badge](https://dsjohnson.r-universe.dev/badges/walk)](https://dsjohnson.r-universe.dev/walk)
 [![License: CC0](https://img.shields.io/badge/License-CC0_1.0-lightgrey.svg)](https://creativecommons.org/publicdomain/zero/1.0/)
